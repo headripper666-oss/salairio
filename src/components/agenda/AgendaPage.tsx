@@ -15,7 +15,7 @@ import { useAllAppointments, useDeleteAppointment, useSaveAppointment } from '@/
 import { useHolidayOverrides } from '@/hooks/useHolidayOverrides'
 import { useSwipe } from '@/hooks/useSwipe'
 import { getPublicHolidaySet } from '@/engine/calendar'
-import { formatDay, freeSlots, sportTitle, type AgendaItem } from '@/engine/agenda'
+import { formatDay, freeSlots, linkOn, sportTitle, type AgendaItem } from '@/engine/agenda'
 import { STATUS_STYLES } from '@/utils/colorUtils'
 import { parseDateStr, shiftDate, todayStr } from '@/utils/dateUtils'
 import type { Appointment } from '@/types/firestore'
@@ -151,7 +151,7 @@ export function AgendaPage() {
           fixedDuration={chosen}
           saveLabel={session ? 'Enregistrer' : 'Réserver'}
           canKeep={!session}
-          app={sports?.link ? { name: 'MuscuFlow', href: sports.link, note: 'Sur le Wi-Fi de la maison ou avec WireGuard.' } : undefined}
+          app={sports?.link ? { name: 'MuscuFlow', href: linkOn(sports.link, selected), note: 'Sur le Wi-Fi de la maison ou avec WireGuard.' } : undefined}
           other={chosen ? (session.time ? { label: 'Laisser cette séance sans heure', onClick: () => { saveSportTime({ date: selected, time: '' }); close() } } : undefined)
             : session && { label: 'Retirer ce créneau', onClick: () => { saveSportSlot({ date: selected, slot: null }); close() } }}
           onSave={(at, durationMinutes) => {
@@ -176,7 +176,7 @@ export function AgendaPage() {
         duration={block?.durationMinutes ?? duration ?? 60}
         saveLabel={block ? 'Enregistrer' : 'Bloquer'}
         canKeep={!block}
-        app={chores?.link && /Android/.test(navigator.userAgent) ? { name: 'TaskFlow', href: chores.link } : undefined}
+        app={chores?.link && /Android/.test(navigator.userAgent) ? { name: 'TaskFlow', href: linkOn(chores.link, selected) } : undefined}
         other={block && { label: 'Ne plus bloquer ce créneau', onClick: () => { saveChoreBlock({ date: selected, slot: null }); close() } }}
         onSave={(at, durationMinutes) => { saveChoreBlock({ date: selected, slot: { time: at, durationMinutes } }); close() }}
       />

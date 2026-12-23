@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildItems, clashesWith, draftItem, findConflicts, freeSlots, formatRange, nearestFree, readChores, readLink, readSports } from './agenda'
+import { buildItems, clashesWith, draftItem, findConflicts, freeSlots, formatRange, linkOn, nearestFree, readChores, readLink, readSports } from './agenda'
 import { DEFAULT_SETTINGS } from './constants'
 
 const shifts = DEFAULT_SETTINGS.shifts
@@ -194,5 +194,10 @@ describe('sport réservé et ménage', () => {
     expect(readLink('http://192.168.1.10/')).toBe('http://192.168.1.10/')
     expect(readLink('intent://x#Intent;end')).toBe('intent://x#Intent;end')
     for (const v of ['javascript:alert(1)', 'data:text/html,x', '', undefined, 3]) expect(readLink(v)).toBeNull()
+  })
+
+  it('ouvre l’autre app sur le jour touché', () => {
+    expect(linkOn('http://192.168.1.10/', '2026-12-27')).toBe('http://192.168.1.10/#/jour/2026-12-27')
+    expect(linkOn('intent://ouvrir#Intent;scheme=x;end', '2026-12-27')).toBe('intent://ouvrir/2026-12-27#Intent;scheme=x;end')
   })
 })

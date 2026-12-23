@@ -53,7 +53,7 @@ npm run deploy    # build + déploiement GitHub Pages
 - Agenda : calcul dans `engine/agenda.ts` (travail d'après `settings.shifts`, jour supp. 8 h – 18 h comme TaskFlow, créneaux libres de 7 h à 22 h, conflits sur 60 jours). « C'est voulu » = clé dans `settings.acceptedConflicts`, qui contient les heures et le trajet
 - Sport : `users/{uid}/integrations/muscuflow` (`url`, et `sessions` par date : `title`, `time`, `durationMinutes`, `slot`). MuscuFlow écrit les séances ; Salairio n'y change que l'heure d'une séance choisie, ou un créneau réservé (`slot: true`) en entier
 - Ménage : `users/{uid}/integrations/taskflow` (`lien`, `days` écrits par TaskFlow ; `menage` par date écrit par Salairio, une seule plage par jour). `days` = placé par TaskFlow, donc `flexible` : jamais en conflit. `menage` = bloqué, ferme
-- Ces deux documents passent par `services/firestore/activities.ts`, toujours en ne touchant que la date voulue. L'adresse ou le lien présent = app reliée : sinon ni ajout ni bouton « Ouvrir »
+- Ces deux documents passent par `services/firestore/activities.ts`, toujours en ne touchant que la date voulue. L'adresse ou le lien présent = app reliée : sinon ni ajout ni bouton « Ouvrir ». `linkOn` y ajoute le jour touché (`#/jour/<date>`, `intent://ouvrir/<date>`)
 - `SlotCheck.tsx` (conflit et « Libre à » pendant la saisie) sert aux rendez-vous, au sport et au ménage. Il informe, il ne bloque jamais l'enregistrement
 - Rappels programmés une fois pour toute l'app (`AppLayout`), jamais selon le mois affiché
 

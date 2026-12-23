@@ -80,6 +80,11 @@ export function readLink(value: unknown): string | null {
   return typeof value === 'string' && /^(https?|intent):\/\//.test(value) ? value : null
 }
 
+/** La même adresse, sur un jour précis : `…/#/jour/<date>` pour MuscuFlow, `intent://ouvrir/<date>#Intent…` pour TaskFlow. */
+export function linkOn(link: string, date: string): string {
+  return link.startsWith('intent:') ? link.replace('#Intent;', `/${date}#Intent;`) : `${link.split('#')[0]}#/jour/${date}`
+}
+
 export function choreTitle({ tasks }: Pick<Chore, 'tasks'>): string {
   return tasks > 0 ? `Ménage, ${tasks} tâche${tasks > 1 ? 's' : ''}` : 'Ménage'
 }
