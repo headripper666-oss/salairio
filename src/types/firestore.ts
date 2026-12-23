@@ -229,7 +229,8 @@ export interface Appointment {
   id: string
   date: string               // "2026-04-15"
   title: string
-  time: string               // "14:30"
+  time: string               // "14:30", ou "" si pas d'heure
+  durationMinutes?: number   // absent = durée inconnue
   reminderMinutes?: number   // 0 = pas de rappel, 15, 30, 60, 1440…
   note?: string
   googleEventId?: string     // ID de l'événement dans Google Calendar (si sync active)

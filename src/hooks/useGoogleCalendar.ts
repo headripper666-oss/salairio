@@ -14,7 +14,7 @@ import {
   deleteEvent,
   GOOGLE_CALENDAR_ENABLED,
 } from '@/services/googleCalendar'
-import { setAppointment } from '@/services/firestore/appointments'
+import { setGoogleEventId } from '@/services/firestore/appointments'
 import { queryClient } from '@/lib/queryClient'
 import type { Appointment } from '@/types/firestore'
 
@@ -82,7 +82,6 @@ export function useGoogleCalendar() {
 
   // Sync un RDV vers Google Calendar — retourne le googleEventId
   async function syncAppointment(appt: Omit<Appointment, 'createdAt'>): Promise<string | null> {
-    console.log('[GoogleCalendar] syncAppointment appelé', { uid, connected: settings?.googleCalendarConnected, token: !!settings?.googleAccessToken, expiry: settings?.googleTokenExpiry })
     if (!uid || !settings?.googleCalendarConnected) return null
     const token = await ensureValidToken()
     if (!token) return null
@@ -94,7 +93,7 @@ export function useGoogleCalendar() {
       } else {
         const googleEventId = await createEvent(token, appt)
         // Persister le googleEventId dans Firestore (silencieusement)
-        await setAppointment(uid, { ...appt, googleEventId })
+        await setGoogleEventId(uid, appt.id, googleEventId)
         queryClient.invalidateQueries({ queryKey: ['appointments', uid] })
         return googleEventId
       }

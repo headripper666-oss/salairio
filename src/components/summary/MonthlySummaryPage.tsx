@@ -110,9 +110,11 @@ function LegendDot({ color, label }: { color: string; label: string }) {
 export function MonthlySummaryPage() {
   const [monthKey, setMonthKey] = useState(monthKeyNow)
   const { result, isLoading, fixedExtrasDetail } = useSalaryEngine(monthKey)
-  const { saveSummary, isSaving, savedSummary } = useMonthlySummary(monthKey)
-  const [realGross, setRealGross] = useState('')
-  const [realNet,   setRealNet]   = useState('')
+  const { saveSummary, isSaving, savedSummary, isSummaryLoading } = useMonthlySummary(monthKey)
+  // Saisies en cours, par mois ; sans saisie, on montre (et on garde) la valeur enregistrée
+  const [realInputs, setRealInputs] = useState<Record<string, string>>({})
+  const realGross = realInputs[`${monthKey}:gross`] ?? savedSummary?.realGrossTotal?.toString() ?? ''
+  const realNet   = realInputs[`${monthKey}:net`]   ?? savedSummary?.realNetAfterTax?.toString() ?? ''
   const { isDark } = useUIStore()
   const motivMsg = getMotivationalMessage('general', 1)
 
@@ -128,15 +130,11 @@ export function MonthlySummaryPage() {
     setSwipeDir(1)
     const mk = format(subMonths(parseISO(`${monthKey}-01`), 1), 'yyyy-MM')
     setMonthKey(mk)
-    setRealGross('')
-    setRealNet('')
   }
   function next() {
     setSwipeDir(-1)
     const mk = format(addMonths(parseISO(`${monthKey}-01`), 1), 'yyyy-MM')
     setMonthKey(mk)
-    setRealGross('')
-    setRealNet('')
   }
 
   const barMonths = Array.from({ length: 12 }, (_, i) => {
@@ -289,22 +287,17 @@ export function MonthlySummaryPage() {
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {[
-                    { label: 'Brut total réel', val: realGross, set: setRealGross, saved: savedSummary?.realGrossTotal },
-                    { label: 'Net après PAS réel', val: realNet, set: setRealNet, saved: savedSummary?.realNetAfterTax },
-                  ].map(({ label, val, set, saved }) => (
+                    { label: 'Brut total réel', val: realGross, key: `${monthKey}:gross` },
+                    { label: 'Net après PAS réel', val: realNet, key: `${monthKey}:net` },
+                  ].map(({ label, val, key }) => (
                     <div key={label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                       <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12, color: '#4a443d', flex: 1 }}>{label}</span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                        {saved != null && val === '' && (
-                          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, color: '#6b8a5a' }}>
-                            {saved.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €
-                          </span>
-                        )}
                         <input
                           type="number"
                           value={val}
-                          onChange={e => set(e.target.value)}
-                          placeholder={saved != null ? 'modifier…' : 'ex: 3094.00'}
+                          onChange={e => setRealInputs(r => ({ ...r, [key]: e.target.value }))}
+                          placeholder="ex: 3094.00"
                           step="0.01"
                           min="0"
                           style={{
@@ -333,7 +326,7 @@ export function MonthlySummaryPage() {
                     const rn = realNet   !== '' ? parseFloat(realNet)   : undefined
                     saveSummary({ realGrossTotal: rg, realNetAfterTax: rn })
                   }}
-                  disabled={isSaving}
+                  disabled={isSaving || isSummaryLoading}
                   style={{
                     display: 'inline-flex', alignItems: 'center', gap: 8,
                     padding: '11px 28px', borderRadius: 999,

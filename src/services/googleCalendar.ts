@@ -2,6 +2,7 @@
 // Utilise Google Identity Services (GIS) Token Client pour OAuth2 implicite.
 // Access token valide 60 min, pas de refresh token côté SPA (limitation Google).
 
+import { toGoogleRange } from '@/engine/appointments'
 import type { Appointment } from '@/types/firestore'
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string
@@ -84,20 +85,13 @@ interface GoogleCalendarEvent {
 }
 
 function buildEvent(appt: Omit<Appointment, 'createdAt'>): GoogleCalendarEvent {
-  const startTime = appt.time || '09:00'
-  const startISO = `${appt.date}T${startTime}:00`
-  // Durée 1h par défaut — on incrémente les minutes directement sans passer par UTC
-  const [h, m] = startTime.split(':').map(Number)
-  const totalMinutes = h * 60 + m + 60
-  const endH = String(Math.floor(totalMinutes / 60) % 24).padStart(2, '0')
-  const endM = String(totalMinutes % 60).padStart(2, '0')
-  const endISO = `${appt.date}T${endH}:${endM}:00`
+  const { start, end } = toGoogleRange(appt.date, appt.time || '09:00', appt.durationMinutes)
 
   return {
     summary: appt.title,
     ...(appt.note ? { description: appt.note } : {}),
-    start: { dateTime: startISO, timeZone: 'Europe/Paris' },
-    end: { dateTime: endISO, timeZone: 'Europe/Paris' },
+    start: { dateTime: start, timeZone: 'Europe/Paris' },
+    end: { dateTime: end, timeZone: 'Europe/Paris' },
     reminders: {
       useDefault: false,
       overrides: [
@@ -159,15 +153,12 @@ export async function createPillReminder(
   date: string,   // "2026-05-11"
   time: string,   // "20:00"
 ): Promise<string> {
-  const dateTimeISO = `${date}T${time}:00`
   // Durée 1 min pour que Google déclenche bien la notif (durée 0 = notif ignorée)
-  const [h, m] = time.split(':').map(Number)
-  const endTotalMin = h * 60 + m + 1
-  const endISO = `${date}T${String(Math.floor(endTotalMin / 60) % 24).padStart(2, '0')}:${String(endTotalMin % 60).padStart(2, '0')}:00`
+  const { start, end } = toGoogleRange(date, time, 1)
   const event = {
     summary: '💊',
-    start: { dateTime: dateTimeISO, timeZone: 'Europe/Paris' },
-    end: { dateTime: endISO, timeZone: 'Europe/Paris' },
+    start: { dateTime: start, timeZone: 'Europe/Paris' },
+    end: { dateTime: end, timeZone: 'Europe/Paris' },
     transparency: 'transparent',
     visibility: 'private',
     reminders: {

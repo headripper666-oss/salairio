@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore'
+import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import type { UserSettings } from '@/types/firestore'
 
@@ -14,4 +14,12 @@ export async function setSettings(
   updates: Partial<Omit<UserSettings, 'updatedAt'>>,
 ): Promise<void> {
   await setDoc(ref(uid), { ...updates, updatedAt: serverTimestamp() }, { merge: true })
+}
+
+// Remplace toute la liste : `setSettings` fusionne, et garderait les rappels supprimés.
+export async function setPillGoogleEventIds(
+  uid: string,
+  ids: NonNullable<UserSettings['pillGoogleEventIds']>,
+): Promise<void> {
+  await updateDoc(ref(uid), { pillGoogleEventIds: ids })
 }

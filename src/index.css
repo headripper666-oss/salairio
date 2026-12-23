@@ -1294,3 +1294,109 @@ input, button, select, textarea { font-family: inherit; }
   background: var(--paper-3);
   color: var(--ink);
 }
+
+/* ═══════════════════════════════════════════════════════════
+   RENDEZ-VOUS — formulaire unique (page et fiche du jour)
+═══════════════════════════════════════════════════════════ */
+
+.appt-form { display: flex; flex-direction: column; gap: 0.875rem; }
+
+.appt-form-title {
+  margin: 0 0 0.75rem;
+  font-family: 'Fraunces', serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.appt-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.appt-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem; }
+
+.appt-form :is(input, select, textarea) {
+  width: 100%;
+  min-height: 42px;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.88rem;
+}
+.appt-form textarea { resize: vertical; line-height: 1.45; }
+[data-theme="dark"] .appt-form :is(input, select) { color-scheme: dark; }
+
+.appt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.appt-chips button {
+  min-height: 38px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.appt-chips button[aria-pressed="true"] {
+  border-color: var(--amber);
+  background: var(--brand-muted);
+  color: var(--ink);
+  font-weight: 600;
+}
+.appt-chips button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.appt-end { display: flex; align-items: center; gap: 0.625rem; font-size: 0.82rem; color: var(--ink-2); }
+.appt-form .appt-end input { width: 7.5rem; }
+
+.appt-busy { margin: 2px 0 0; font-size: 0.78rem; line-height: 1.45; color: var(--ink-2); }
+.appt-busy strong { font-weight: 600; color: var(--ink); }
+
+.appt-actions { display: flex; gap: 0.5rem; }
+.appt-actions button { flex: 1; min-height: 42px; justify-content: center; }
+
+.appt-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.25rem 0.25rem 0.7rem;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  background: var(--paper-3);
+}
+.appt-line-time { flex-shrink: 0; font-size: 0.8rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.appt-line-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85rem; color: var(--ink); }
+
+.appt-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+.appt-icon-btn:hover { background: var(--hover-bg); color: var(--ink); }
+.appt-icon-btn--armed, .appt-icon-btn--armed:hover { padding: 0 0.6rem; background: var(--negative-muted); color: var(--rose); font-weight: 600; }
+
+.appt-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  border: 1px dashed var(--ink-4);
+  border-radius: 9px;
+  background: none;
+  color: var(--ink-2);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+:is(.appt-form :is(input, select, textarea, button), .appt-icon-btn, .appt-add):focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+}

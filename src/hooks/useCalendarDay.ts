@@ -120,6 +120,7 @@ export function useCalendarDay() {
       const monthKey = monthKeyFromDate(date)
       queryClient.invalidateQueries({ queryKey: ['calendarMonth', uid, monthKey] })
       queryClient.invalidateQueries({ queryKey: ['counterMovements', uid] })
+      queryClient.invalidateQueries({ queryKey: ['yearCalendarDays', uid] })
     },
   })
 

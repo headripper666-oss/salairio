@@ -1,16 +1,18 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Star, Plus, Trash2, Pencil, Check } from 'lucide-react'
+import { X, Star, Plus, Pencil } from 'lucide-react'
 import { StatusSelector } from './StatusSelector'
 import { OvertimeInput } from './OvertimeInput'
 import { DayNoteInput } from './DayNoteInput'
 import { formatDateFR } from '@/utils/formatters'
 import { useCalendarDay } from '@/hooks/useCalendarDay'
 import { useAppointmentsMonth, useSaveAppointment, useDeleteAppointment } from '@/hooks/useAppointments'
-import { useGoogleCalendar } from '@/hooks/useGoogleCalendar'
+import { AppointmentForm, type AppointmentValues } from '@/components/appointments/AppointmentForm'
+import { DeleteAppointmentButton } from '@/components/appointments/DeleteAppointmentButton'
+import { formatApptTime } from '@/engine/appointments'
 import { computeOvertimeValuation } from '@/engine/overtime'
 import { useSettings } from '@/hooks/useSettings'
-import type { CalendarDay, DayStatus } from '@/types/firestore'
+import type { Appointment, CalendarDay, DayStatus } from '@/types/firestore'
 
 function useIsDesktop() {
   const [isDesktop, setIsDesktop] = useState(() => window.innerWidth >= 768)
@@ -35,6 +37,8 @@ function getShiftKey(
   return undefined
 }
 
+// Glisser dans la fiche ne doit pas changer le mois affiché derrière
+const stopSwipe = (e: React.TouchEvent) => e.stopPropagation()
 
 interface DayDrawerProps {
   date: string | null
@@ -57,82 +61,29 @@ export function DayDrawer({ date, year, month, existingDay, isFerie, onClose }: 
   const { settings } = useSettings()
   const isDesktop = useIsDesktop()
 
-  const { syncAppointment, unsyncAppointment } = useGoogleCalendar()
   const { appointments } = useAppointmentsMonth(year, month)
-  const saveAppt = useSaveAppointment(year, month, {
-    onGoogleSync: (appt) => syncAppointment(appt).then(() => undefined),
-  })
-  const deleteAppt = useDeleteAppointment(year, month, {
-    onGoogleUnsync: unsyncAppointment,
-  })
+  const saveAppt = useSaveAppointment()
+  const deleteAppt = useDeleteAppointment()
+  const dayAppts = appointments.filter(a => a.date === date).sort((a, b) => a.time.localeCompare(b.time))
 
-  const dayAppts = date ? appointments.filter(a => a.date === date) : []
+  // Rendez-vous en cours de saisie ; sans identifiant, c'est un nouveau
+  const [apptForm, setApptForm] = useState<(Partial<Appointment> & { date: string }) | null>(null)
 
-  const [showApptForm, setShowApptForm] = useState(false)
-  const [apptTitle, setApptTitle] = useState('')
-  const [apptTime, setApptTime] = useState('09:00')
-  const [apptNote, setApptNote] = useState('')
-
-  // Édition d'un RDV existant depuis le drawer
-  const [editingApptId, setEditingApptId] = useState<string | null>(null)
-  const [editTitle, setEditTitle] = useState('')
-  const [editDate, setEditDate] = useState('')
-  const [editTime, setEditTime] = useState('')
-  const [editNote, setEditNote] = useState('')
-
-  function resetApptForm() {
-    setApptTitle('')
-    setApptTime('09:00')
-    setApptNote('')
-    setShowApptForm(false)
+  // `apptForm` garde ce que le formulaire ne montre pas (lien Google Agenda)
+  function handleSaveAppt(values: AppointmentValues) {
+    saveAppt.mutate({ ...apptForm, ...values, id: apptForm?.id ?? crypto.randomUUID() })
+    setApptForm(null)
   }
 
-  function startEditAppt(appt: { id: string; title: string; date: string; time: string; note?: string }) {
-    setEditingApptId(appt.id)
-    setEditTitle(appt.title)
-    setEditDate(appt.date)
-    setEditTime(appt.time)
-    setEditNote(appt.note ?? '')
-    setShowApptForm(false)
-  }
-
-  function cancelEditAppt() {
-    setEditingApptId(null)
-  }
-
-  function handleSaveEditAppt() {
-    if (!editTitle.trim() || !editingApptId) return
-    saveAppt.mutate({
-      id: editingApptId,
-      date: editDate,
-      title: editTitle.trim(),
-      time: editTime,
-      note: editNote.trim(),
-    })
-    setEditingApptId(null)
-  }
-
-  function handleSaveAppt() {
-    if (!date || !apptTitle.trim()) return
-    const id = `${date}-${Date.now()}`
-    saveAppt.mutate({
-      id,
-      date,
-      title: apptTitle.trim(),
-      time: apptTime,
-      note: apptNote.trim(),
-    })
-    resetApptForm()
-  }
-
+  // Le bouton Retour ferme la fiche. Les autres fermetures repassent par lui (`close`),
+  // sinon chaque ouverture laisserait une étape de trop dans l'historique.
   useEffect(() => {
-    if (date !== null) {
-      history.pushState({ drawerOpen: true }, '')
-      const handler = () => onClose()
-      window.addEventListener('popstate', handler)
-      return () => window.removeEventListener('popstate', handler)
-    }
+    if (date === null) return
+    history.pushState({ ...history.state, drawerOpen: true }, '')
+    window.addEventListener('popstate', onClose)
+    return () => window.removeEventListener('popstate', onClose)
   }, [date, onClose])
+  const close = () => history.back()
 
   const showOvertime = status === 'matin' || status === 'apres_midi'
   const showJourSuppFields = status === 'jour_supp'
@@ -156,7 +107,7 @@ export function DayDrawer({ date, year, month, existingDay, isFerie, onClose }: 
       shiftKey: getShiftKey(status, existingDay?.shiftKey, settings?.shifts[0]?.key),
       mealCount: showMealPicker ? mealCount : 0,
     })
-    onClose()
+    close()
   }
 
   const sheetVariants = isDesktop
@@ -210,7 +161,9 @@ export function DayDrawer({ date, year, month, existingDay, isFerie, onClose }: 
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            onClick={onClose}
+            onClick={close}
+            onTouchStart={stopSwipe}
+            onTouchEnd={stopSwipe}
             style={{
               position: 'fixed', inset: 0, zIndex: 50,
               background: 'rgba(0,0,0,0.70)',
@@ -223,7 +176,8 @@ export function DayDrawer({ date, year, month, existingDay, isFerie, onClose }: 
             exit={sheetVariants.exit}
             transition={{ type: 'spring', damping: 30, stiffness: 320 }}
             style={sheetStyle}
-            onClick={e => e.stopPropagation()}
+            onTouchStart={stopSwipe}
+            onTouchEnd={stopSwipe}
           >
             {/* Handle (mobile only) */}
             {!isDesktop && (
@@ -258,7 +212,8 @@ export function DayDrawer({ date, year, month, existingDay, isFerie, onClose }: 
               </div>
               <button
                 type="button"
-                onClick={onClose}
+                onClick={close}
+                aria-label="Fermer"
                 style={{
                   background: 'none', border: 'none',
                   color: 'var(--ink-3)', cursor: 'pointer',
@@ -275,6 +230,13 @@ export function DayDrawer({ date, year, month, existingDay, isFerie, onClose }: 
               padding: '1rem 1.25rem',
               display: 'flex', flexDirection: 'column', gap: '1.125rem',
             }}>
+              {/* Pendant la saisie d'un rendez-vous, la fiche ne montre que lui : un seul « Enregistrer » à la fois */}
+              {apptForm ? (
+                <div>
+                  <h2 className="appt-form-title">{apptForm.id ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous'}</h2>
+                  <AppointmentForm initial={apptForm} onSave={handleSaveAppt} onCancel={() => setApptForm(null)} autoFocus={!apptForm.id} />
+                </div>
+              ) : (<>
               <div>
                 <div style={{
                   fontSize: '0.72rem', fontWeight: 700,
@@ -428,210 +390,30 @@ export function DayDrawer({ date, year, month, existingDay, isFerie, onClose }: 
                   Rendez-vous
                 </div>
 
-                {dayAppts.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginBottom: '0.5rem' }}>
-                    {dayAppts
-                      .slice()
-                      .sort((a, b) => a.time.localeCompare(b.time))
-                      .map(appt => (
-                        <div key={appt.id}>
-                          {editingApptId === appt.id ? (
-                            /* ── Formulaire d'édition inline ── */
-                            <div style={{
-                              padding: '0.6rem', border: '1px solid rgba(214,138,60,0.35)',
-                              borderRadius: 8, background: 'var(--paper-3)',
-                              display: 'flex', flexDirection: 'column', gap: '0.45rem',
-                            }}>
-                              <input
-                                type="text"
-                                value={editTitle}
-                                onChange={e => setEditTitle(e.target.value)}
-                                placeholder="Titre"
-                                autoFocus
-                                style={{
-                                  padding: '0.4rem 0.5rem',
-                                  background: 'var(--paper-2)', border: '1px solid var(--rule)',
-                                  borderRadius: 6, color: 'var(--ink)', fontSize: '0.85rem', width: '100%', boxSizing: 'border-box',
-                                }}
-                              />
-                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.4rem' }}>
-                                <input
-                                  type="date"
-                                  value={editDate}
-                                  onChange={e => setEditDate(e.target.value)}
-                                  style={{
-                                    padding: '0.4rem 0.5rem',
-                                    background: 'var(--paper-2)', border: '1px solid var(--rule)',
-                                    borderRadius: 6, color: 'var(--ink)', fontSize: '0.78rem', width: '100%', boxSizing: 'border-box',
-                                  }}
-                                />
-                                <input
-                                  type="time"
-                                  value={editTime}
-                                  onChange={e => setEditTime(e.target.value)}
-                                  style={{
-                                    padding: '0.4rem 0.5rem',
-                                    background: 'var(--paper-2)', border: '1px solid var(--rule)',
-                                    borderRadius: 6, color: 'var(--ink)', fontSize: '0.78rem', width: '100%', boxSizing: 'border-box',
-                                  }}
-                                />
-                              </div>
-                              <textarea
-                                value={editNote}
-                                onChange={e => setEditNote(e.target.value)}
-                                placeholder="Note (optionnel)"
-                                rows={2}
-                                style={{
-                                  padding: '0.4rem 0.5rem', resize: 'vertical',
-                                  background: 'var(--paper-2)', border: '1px solid var(--rule)',
-                                  borderRadius: 6, color: 'var(--ink)', fontSize: '0.78rem',
-                                  width: '100%', boxSizing: 'border-box', fontFamily: 'inherit',
-                                }}
-                              />
-                              <div style={{ display: 'flex', gap: '0.4rem' }}>
-                                <button type="button" onClick={cancelEditAppt} className="btn-ghost" style={{ flex: 1, fontSize: '0.78rem', padding: '0.3rem' }}>
-                                  Annuler
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={handleSaveEditAppt}
-                                  disabled={!editTitle.trim()}
-                                  className="btn-primary"
-                                  style={{ flex: 1, fontSize: '0.78rem', padding: '0.3rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}
-                                >
-                                  <Check size={13} /> Enregistrer
-                                </button>
-                              </div>
-                            </div>
-                          ) : (
-                            /* ── Ligne RDV normale ── */
-                            <div style={{
-                              display: 'flex', alignItems: 'center', gap: '0.5rem',
-                              padding: '0.4rem 0.6rem',
-                              background: 'var(--paper-3)',
-                              border: '1px solid var(--rule)',
-                              borderRadius: 8,
-                            }}>
-                              <span style={{ color: 'var(--sky, #5b9bd5)', fontSize: '0.78rem', fontFamily: 'var(--font-mono)', flexShrink: 0 }}>
-                                {appt.time}
-                              </span>
-                              <span style={{ flex: 1, fontSize: '0.82rem', color: 'var(--ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                {appt.title}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => startEditAppt(appt)}
-                                style={{
-                                  background: 'none', border: 'none', cursor: 'pointer',
-                                  color: 'var(--ink-3)', padding: 2, borderRadius: 4,
-                                  display: 'flex', alignItems: 'center',
-                                }}
-                                aria-label="Modifier ce RDV"
-                              >
-                                <Pencil size={13} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => deleteAppt.mutate(appt.id)}
-                                style={{
-                                  background: 'none', border: 'none', cursor: 'pointer',
-                                  color: 'var(--ink-3)', padding: 2, borderRadius: 4,
-                                  display: 'flex', alignItems: 'center',
-                                }}
-                                aria-label="Supprimer ce RDV"
-                              >
-                                <Trash2 size={13} />
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                  </div>
-                )}
-
-                {showApptForm ? (
-                  <div style={{
-                    padding: '0.6rem', border: '1px solid var(--rule)',
-                    borderRadius: 8, background: 'var(--paper-3)',
-                    display: 'flex', flexDirection: 'column', gap: '0.5rem',
-                  }}>
-                    <input
-                      type="text"
-                      placeholder="Titre du RDV"
-                      value={apptTitle}
-                      onChange={e => setApptTitle(e.target.value)}
-                      autoFocus
-                      style={{
-                        padding: '0.4rem 0.5rem',
-                        background: 'var(--paper-2)', border: '1px solid var(--rule)',
-                        borderRadius: 6, color: 'var(--ink)', fontSize: '0.85rem', width: '100%', boxSizing: 'border-box',
-                      }}
-                    />
-                    <input
-                      type="time"
-                      value={apptTime}
-                      onChange={e => setApptTime(e.target.value)}
-                      style={{
-                        padding: '0.4rem 0.5rem',
-                        background: 'var(--paper-2)', border: '1px solid var(--rule)',
-                        borderRadius: 6, color: 'var(--ink)', fontSize: '0.85rem', width: '100%', boxSizing: 'border-box',
-                      }}
-                    />
-                    <textarea
-                      value={apptNote}
-                      onChange={e => setApptNote(e.target.value)}
-                      placeholder="Note (optionnel)"
-                      rows={2}
-                      style={{
-                        padding: '0.4rem 0.5rem', resize: 'vertical',
-                        background: 'var(--paper-2)', border: '1px solid var(--rule)',
-                        borderRadius: 6, color: 'var(--ink)', fontSize: '0.78rem',
-                        width: '100%', boxSizing: 'border-box', fontFamily: 'inherit',
-                      }}
-                    />
-                    <div style={{ display: 'flex', gap: '0.4rem' }}>
-                      <button
-                        type="button"
-                        onClick={resetApptForm}
-                        className="btn-ghost"
-                        style={{ flex: 1, fontSize: '0.78rem', padding: '0.3rem' }}
-                      >
-                        Annuler
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                  {dayAppts.map(appt => (
+                    <div key={appt.id} className="appt-line">
+                      {appt.time && <span className="appt-line-time">{formatApptTime(appt)}</span>}
+                      <span className="appt-line-title">{appt.title}</span>
+                      <button type="button" className="appt-icon-btn" onClick={() => setApptForm(appt)} aria-label={`Modifier ${appt.title}`}>
+                        <Pencil size={15} />
                       </button>
-                      <button
-                        type="button"
-                        onClick={handleSaveAppt}
-                        disabled={!apptTitle.trim()}
-                        className="btn-primary"
-                        style={{ flex: 1, fontSize: '0.78rem', padding: '0.3rem' }}
-                      >
-                        Ajouter
-                      </button>
+                      <DeleteAppointmentButton title={appt.title} onDelete={() => deleteAppt.mutate(appt.id)} />
                     </div>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => { setShowApptForm(true); setEditingApptId(null) }}
-                    style={{
-                      display: 'flex', alignItems: 'center', gap: 5,
-                      padding: '0.35rem 0.6rem',
-                      background: 'none', border: '1px dashed var(--rule)',
-                      borderRadius: 8, color: 'var(--ink-3)', cursor: 'pointer',
-                      fontSize: '0.78rem', width: '100%',
-                    }}
-                  >
-                    <Plus size={13} /> Ajouter un RDV
+                  ))}
+
+                  <button type="button" className="appt-add" onClick={() => setApptForm({ date })}>
+                    <Plus size={15} /> Ajouter un rendez-vous
                   </button>
-                )}
+                </div>
               </div>
 
               <div style={{ display: 'flex', gap: '0.75rem', paddingBottom: '0.25rem' }}>
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={close}
                   className="btn-ghost"
-                  style={{ flex: 1 }}
+                  style={{ flex: 1, justifyContent: 'center' }}
                 >
                   Annuler
                 </button>
@@ -645,6 +427,7 @@ export function DayDrawer({ date, year, month, existingDay, isFerie, onClose }: 
                   {isSaving ? 'Enregistrement…' : 'Enregistrer'}
                 </button>
               </div>
+              </>)}
             </div>
           </motion.div>
         </>

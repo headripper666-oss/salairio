@@ -35,7 +35,7 @@ export function StatusSelector({ value, onChange }: StatusSelectorProps) {
                 ? `1.5px solid ${style.color}`
                 : '1px solid var(--rule)',
               background: isSelected ? style.bgCell : 'var(--paper)',
-              color: isSelected ? style.color : 'var(--ink-3)',
+              color: isSelected ? 'var(--ink)' : 'var(--ink-2)',
               fontSize: '0.8rem',
               fontWeight: isSelected ? 700 : 400,
               cursor: 'pointer',

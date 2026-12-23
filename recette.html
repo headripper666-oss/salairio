@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recette Salairio V1.3E</title>
+<style>
+  body { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; background: #f4ecdc; color: #1d1a17; font: 1rem/1.5 system-ui, sans-serif; }
+  h1, h2 { font-family: Georgia, serif; } h2 { margin: 2rem 0 .5rem; font-size: 1.15rem; }
+  label { display: flex; gap: .75rem; padding: .7rem 0; border-bottom: 1px solid rgba(29,26,23,.12); cursor: pointer; }
+  input { flex: none; width: 1.25rem; height: 1.25rem; margin-top: .15rem; accent-color: #b5723a; }
+  label:has(:checked) { color: #6f675d; }
+</style>
+<h1>Recette Salairio V1.3E</h1>
+<p><strong id="total"></strong></p>
+<h2>Rendez-vous</h2>
+<label><input type="checkbox" id="ajout">Fiche d'un jour, « Ajouter un rendez-vous » : la fiche ne montre plus que ce formulaire.</label>
+<label><input type="checkbox" id="duree">Choisir une heure puis 30 min : la phrase « Occupé de… à… » change.</label>
+<label><input type="checkbox" id="autre">« Autre » : changer l'heure de fin met la durée à jour.</label>
+<label><input type="checkbox" id="ancien">Un ancien rendez-vous s'ouvre sur « Je ne sais pas », sans rien avoir perdu.</label>
+<label><input type="checkbox" id="modif">Le modifier depuis la fiche du jour garde son rappel et sa note.</label>
+<label><input type="checkbox" id="suppr">La corbeille demande « Supprimer ? » avant d'effacer.</label>
+<h2>Fiche du jour</h2>
+<label><input type="checkbox" id="retour">Le bouton Retour du téléphone ferme la fiche, une seule fois.</label>
+<label><input type="checkbox" id="glisser">Glisser dans la fiche ne change pas le mois derrière.</label>
+<label><input type="checkbox" id="poste">Changer le poste d'un jour et enregistrer marche comme avant.</label>
+<h2>Autres</h2>
+<label><input type="checkbox" id="google">Google Agenda relié : le rendez-vous y a la bonne durée.</label>
+<label><input type="checkbox" id="reels">Synthèse : enregistrer un seul montant réel ne vide pas l'autre.</label>
+<label><input type="checkbox" id="sombre">Le mode nuit est lisible partout.</label>
+<script>
+  const cases = [...document.querySelectorAll('input')], cle = 'recette-salairio-1.3E'
+  const faits = new Set(JSON.parse(localStorage.getItem(cle) ?? '[]'))
+  const montrer = () => { total.textContent = `${faits.size} vérifications faites sur ${cases.length}` }
+  for (const c of cases) {
+    c.checked = faits.has(c.id)
+    c.onchange = () => { c.checked ? faits.add(c.id) : faits.delete(c.id); localStorage.setItem(cle, JSON.stringify([...faits])); montrer() }
+  }
+  montrer()
+</script>
+</html>

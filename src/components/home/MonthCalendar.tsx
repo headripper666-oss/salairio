@@ -1,9 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useCalendarMonth } from '@/hooks/useCalendarMonth'
 import { useAppointmentsMonth } from '@/hooks/useAppointments'
-import { usePillReminders } from '@/hooks/usePillReminders'
-import { useAppointmentReminders } from '@/hooks/useAppointmentReminders'
-import { useGoogleCalendar } from '@/hooks/useGoogleCalendar'
 import { DayDrawer } from '@/components/day/DayDrawer'
 import { STATUS_STYLES, APPT_BLOCK_COLORS } from '@/utils/colorUtils'
 import { getDaysInMonth, getFirstDayOfMonth, toDateStr, isToday } from '@/utils/dateUtils'
@@ -41,9 +38,7 @@ export function MonthCalendar({ year, month, stretch = false }: MonthCalendarPro
   const { dayMap, holidaySet, isLoading } = useCalendarMonth(year, month)
   const { appointments } = useAppointmentsMonth(year, month)
 
-  const { isConnected: isGoogleConnected, ensureValidToken } = useGoogleCalendar()
-  usePillReminders(dayMap, isGoogleConnected, ensureValidToken, year, month)
-  useAppointmentReminders(appointments)
+  const closeDrawer = useCallback(() => setSelectedDate(null), [])
 
   // Map date → RDV du jour (trié par heure)
   const apptByDate = new Map<string, typeof appointments>()
@@ -370,7 +365,7 @@ export function MonthCalendar({ year, month, stretch = false }: MonthCalendarPro
         month={month}
         existingDay={selectedEnriched}
         isFerie={selectedIsFerie}
-        onClose={() => setSelectedDate(null)}
+        onClose={closeDrawer}
       />
     </>
   )

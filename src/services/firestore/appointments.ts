@@ -1,5 +1,5 @@
 import {
-  collection, doc, getDocs, setDoc, deleteDoc, serverTimestamp,
+  collection, doc, getDocs, setDoc, updateDoc, deleteDoc, serverTimestamp,
 } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import type { Appointment } from '@/types/firestore'
@@ -18,6 +18,11 @@ export async function setAppointment(uid: string, appt: Omit<Appointment, 'creat
       .filter(([, v]) => v !== undefined),
   )
   await setDoc(ref(uid, appt.id), docData)
+}
+
+// N'écrit que ce champ : le rendez-vous a pu être modifié ou supprimé pendant l'échange avec Google.
+export async function setGoogleEventId(uid: string, id: string, googleEventId: string): Promise<void> {
+  await updateDoc(ref(uid, id), { googleEventId })
 }
 
 export async function deleteAppointment(uid: string, id: string): Promise<void> {

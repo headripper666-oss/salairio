@@ -40,6 +40,7 @@ export function useCalendarMonth(year: number, month: number) {
     dayMap,
     holidaySet,
     isLoading: query.isLoading,
+    isSuccess: query.isSuccess,
     monthKey,
   }
 }

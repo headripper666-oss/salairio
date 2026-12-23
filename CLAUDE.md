@@ -48,3 +48,9 @@ npm run deploy    # build + déploiement GitHub Pages
 - Hash routing obligatoire (GitHub Pages ne supporte pas le routing HTML5)
 - Pas de dépendance serveur custom — tout est Firebase
 - Mobile-first : tester les vues mobile avant desktop
+- Rendez-vous : un seul formulaire (`components/appointments/AppointmentForm.tsx`), utilisé par la page et par la fiche du jour. Toujours enregistrer `{ ...existant, ...valeurs }`, sinon le lien Google Agenda est perdu
+- `durationMinutes` absent = durée inconnue. Créneau bloqué (45 min de marge, 1 h 45 après le début si inconnue) : `engine/appointments.ts`, même règle dans TaskFlow
+- Rappels programmés une fois pour toute l'app (`AppLayout`), jamais selon le mois affiché
+
+## Commandes autorisées
+Tests `npm test` · Revue `/code-review` · Documentation : ce fichier et `recette.html` · Déploiement `npm run deploy`, après la recette

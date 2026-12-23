@@ -1,10 +1,13 @@
 import { useState, useMemo, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import type { Variants } from 'framer-motion'
-import { Plus, Trash2, Clock, Bell, BellOff, Pencil, X, Check, CalendarCheck } from 'lucide-react'
+import { Plus, Clock, Bell, Pencil, X, CalendarCheck } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useAllAppointments, useSaveAppointment, useDeleteAppointment } from '@/hooks/useAppointments'
-import { useGoogleCalendar } from '@/hooks/useGoogleCalendar'
+import { AppointmentForm, type AppointmentValues } from '@/components/appointments/AppointmentForm'
+import { DeleteAppointmentButton } from '@/components/appointments/DeleteAppointmentButton'
+import { formatApptTime, formatDuration } from '@/engine/appointments'
+import { todayStr } from '@/utils/dateUtils'
 import { getMotivationalMessage } from '@/utils/motivationalMessages'
 import { useUIStore } from '@/store/uiStore'
 import type { Appointment } from '@/types/firestore'
@@ -12,153 +15,6 @@ import type { Appointment } from '@/types/firestore'
 const fadeUp: Variants = {
   hidden: { opacity: 0, y: 10 },
   visible: (i: number) => ({ opacity: 1, y: 0, transition: { duration: 0.3, delay: i * 0.05, ease: 'easeOut' as const } }),
-}
-
-const REMINDER_OPTIONS = [
-  { label: 'Aucun rappel', value: 0 },
-  { label: '15 min avant', value: 15 },
-  { label: '30 min avant', value: 30 },
-  { label: '1 heure avant', value: 60 },
-  { label: '2 heures avant', value: 120 },
-  { label: '1 jour avant', value: 1440 },
-  { label: '2 jours avant', value: 2880 },
-]
-
-function reminderLabel(minutes?: number): string {
-  const opt = REMINDER_OPTIONS.find(o => o.value === (minutes ?? 0))
-  return opt?.label ?? 'Aucun rappel'
-}
-
-// ─── Formulaire ajout / édition ───────────────────────────────────────────────
-
-interface FormState {
-  date: string
-  title: string
-  time: string
-  note: string
-  reminderMinutes: number
-}
-
-const DEFAULT_FORM: FormState = {
-  date: new Date().toISOString().slice(0, 10),
-  title: '',
-  time: '',
-  note: '',
-  reminderMinutes: 0,
-}
-
-function AppointmentForm({
-  initial,
-  onSave,
-  onCancel,
-}: {
-  initial?: Partial<FormState>
-  onSave: (form: FormState) => void
-  onCancel?: () => void
-}) {
-  const [form, setForm] = useState<FormState>({ ...DEFAULT_FORM, ...initial })
-
-  const set = (key: keyof FormState) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
-    setForm(f => ({ ...f, [key]: key === 'reminderMinutes' ? Number(e.target.value) : e.target.value }))
-
-  const inputStyle: React.CSSProperties = {
-    width: '100%', boxSizing: 'border-box',
-    padding: '0.5rem 0.6rem',
-    borderRadius: 'var(--radius-sm)',
-    border: '1px solid var(--rule)',
-    background: 'var(--paper)',
-    color: 'var(--ink)',
-    fontSize: '0.78rem',
-    fontFamily: 'inherit',
-  }
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.625rem' }}>
-      {/* Titre */}
-      <div>
-        <label style={{ fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.10em', textTransform: 'uppercase', color: 'var(--ink-3)', fontFamily: 'JetBrains Mono, monospace', display: 'block', marginBottom: 4 }}>
-          Titre
-        </label>
-        <input
-          type="text"
-          value={form.title}
-          onChange={set('title')}
-          placeholder="Ex : Dentiste, Réunion…"
-          style={inputStyle}
-          autoFocus
-        />
-      </div>
-
-      {/* Date + Heure */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-        <div>
-          <label style={{ fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.10em', textTransform: 'uppercase', color: 'var(--ink-3)', fontFamily: 'JetBrains Mono, monospace', display: 'block', marginBottom: 4 }}>
-            Date
-          </label>
-          <input type="date" value={form.date} onChange={set('date')} style={inputStyle} />
-        </div>
-        <div>
-          <label style={{ fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.10em', textTransform: 'uppercase', color: 'var(--ink-3)', fontFamily: 'JetBrains Mono, monospace', display: 'block', marginBottom: 4 }}>
-            Heure
-          </label>
-          <input type="time" value={form.time} onChange={set('time')} style={inputStyle} />
-        </div>
-      </div>
-
-      {/* Rappel */}
-      <div>
-        <label style={{ fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.10em', textTransform: 'uppercase', color: 'var(--ink-3)', fontFamily: 'JetBrains Mono, monospace', display: 'block', marginBottom: 4 }}>
-          Rappel
-        </label>
-        <select value={form.reminderMinutes} onChange={set('reminderMinutes')} style={inputStyle}>
-          {REMINDER_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-      </div>
-
-      {/* Note */}
-      <div>
-        <label style={{ fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.10em', textTransform: 'uppercase', color: 'var(--ink-3)', fontFamily: 'JetBrains Mono, monospace', display: 'block', marginBottom: 4 }}>
-          Note (optionnel)
-        </label>
-        <textarea
-          value={form.note}
-          onChange={set('note')}
-          placeholder="Détails, adresse…"
-          rows={2}
-          style={{ ...inputStyle, resize: 'vertical', minHeight: 48 }}
-        />
-      </div>
-
-      {/* Actions */}
-      <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', marginTop: 4 }}>
-        {onCancel && (
-          <button onClick={onCancel} type="button" style={{
-            padding: '0.45rem 0.875rem', borderRadius: 'var(--radius-sm)',
-            border: '1px solid var(--rule)', background: 'transparent',
-            color: 'var(--ink-3)', fontSize: '0.72rem', cursor: 'pointer',
-            display: 'flex', alignItems: 'center', gap: 4,
-          }}>
-            <X size={13} /> Annuler
-          </button>
-        )}
-        <button
-          onClick={() => form.title.trim() && onSave(form)}
-          type="button"
-          disabled={!form.title.trim()}
-          style={{
-            padding: '0.45rem 0.875rem', borderRadius: 'var(--radius-sm)',
-            border: 'none',
-            background: form.title.trim() ? 'var(--amber)' : 'var(--paper-3)',
-            color: form.title.trim() ? '#fff' : 'var(--ink-4)',
-            fontSize: '0.72rem', fontWeight: 600, cursor: form.title.trim() ? 'pointer' : 'default',
-            display: 'flex', alignItems: 'center', gap: 4,
-          }}
-        >
-          <Check size={13} /> Enregistrer
-        </button>
-      </div>
-    </div>
-  )
 }
 
 // ─── Carte d'un rendez-vous ───────────────────────────────────────────────────
@@ -204,19 +60,20 @@ function AppointmentCard({
 
       {/* Infos */}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--ink)', marginBottom: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--ink)', marginBottom: 2, lineHeight: 1.35, overflowWrap: 'anywhere' }}>
           {appt.title}
         </div>
         <div style={{ display: 'flex', gap: '0.625rem', alignItems: 'center', flexWrap: 'wrap' }}>
           {appt.time && (
             <span style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: '0.65rem', color: 'var(--ink-3)', fontFamily: 'JetBrains Mono, monospace' }}>
-              <Clock size={10} /> {appt.time}
+              <Clock size={10} /> {formatApptTime(appt)}
             </span>
           )}
-          <span style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: '0.65rem', color: 'var(--ink-4)', fontFamily: 'JetBrains Mono, monospace' }}>
-            {appt.reminderMinutes ? <Bell size={10} /> : <BellOff size={10} />}
-            {reminderLabel(appt.reminderMinutes)}
-          </span>
+          {!!appt.reminderMinutes && (
+            <span style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: '0.65rem', color: 'var(--ink-3)', fontFamily: 'JetBrains Mono, monospace' }}>
+              <Bell size={10} /> {appt.reminderMinutes >= 1440 ? `${appt.reminderMinutes / 1440} j` : formatDuration(appt.reminderMinutes)} avant
+            </span>
+          )}
           {appt.googleEventId && (
             <span title="Synchronisé avec Google Agenda" style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: '0.65rem', color: '#4a8a5a', fontFamily: 'JetBrains Mono, monospace' }}>
               <CalendarCheck size={10} /> Google
@@ -232,20 +89,10 @@ function AppointmentCard({
 
       {/* Actions */}
       <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-        <button onClick={onEdit} type="button" style={{
-          width: 28, height: 28, borderRadius: 6, border: '1px solid var(--rule)',
-          background: 'transparent', color: 'var(--ink-3)', cursor: 'pointer',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <Pencil size={13} />
+        <button type="button" className="appt-icon-btn" onClick={onEdit} aria-label={`Modifier ${appt.title}`}>
+          <Pencil size={15} />
         </button>
-        <button onClick={onDelete} type="button" style={{
-          width: 28, height: 28, borderRadius: 6, border: '1px solid rgba(200,112,103,0.3)',
-          background: 'transparent', color: 'var(--rose)', cursor: 'pointer',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          <Trash2 size={13} />
-        </button>
+        <DeleteAppointmentButton title={appt.title} onDelete={onDelete} />
       </div>
     </div>
   )
@@ -256,17 +103,13 @@ function AppointmentCard({
 export function AppointmentsPage() {
   const { isDark } = useUIStore()
   const { data: allAppts = [], isLoading } = useAllAppointments()
-  const { syncAppointment, unsyncAppointment } = useGoogleCalendar()
-
-  const saveAppt = useSaveAppointment(0, 0, {
-    onGoogleSync: (appt) => syncAppointment(appt).then(() => undefined),
-  })
-  const deleteAppt = useDeleteAppointment(0, 0, {
-    onGoogleUnsync: unsyncAppointment,
-  })
+  const saveAppt = useSaveAppointment()
+  const deleteAppt = useDeleteAppointment()
 
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
+  // Change à chaque ajout, pour vider le formulaire toujours affiché sur ordinateur
+  const [formKey, setFormKey] = useState(0)
 
   const [isDesktop, setIsDesktop] = useState(() => window.innerWidth >= 900)
   useEffect(() => {
@@ -276,7 +119,7 @@ export function AppointmentsPage() {
     return () => mq.removeEventListener('change', handler)
   }, [])
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayStr()
   const { upcoming, past } = useMemo(() => {
     const sorted = [...allAppts].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
     return {
@@ -285,42 +128,15 @@ export function AppointmentsPage() {
     }
   }, [allAppts, today])
 
-  const editingAppt = editId ? allAppts.find(a => a.id === editId) : null
-
   const motivMsg = getMotivationalMessage('general', 5)
 
-  function handleSave(form: FormState) {
-    const id = editId ?? crypto.randomUUID()
-    const existingGoogleEventId = editId ? allAppts.find(a => a.id === editId)?.googleEventId : undefined
-    saveAppt.mutate({
-      id,
-      date: form.date,
-      title: form.title.trim(),
-      time: form.time,
-      note: form.note.trim(),
-      reminderMinutes: form.reminderMinutes,
-      ...(existingGoogleEventId ? { googleEventId: existingGoogleEventId } : {}),
-    })
+  // `existing` garde ce que le formulaire ne montre pas (lien Google Agenda)
+  function handleSave(values: AppointmentValues, existing?: Appointment) {
+    saveAppt.mutate({ ...existing, ...values, id: existing?.id ?? crypto.randomUUID() })
     setShowForm(false)
     setEditId(null)
+    if (!existing) setFormKey(k => k + 1)
   }
-
-  function handleEdit(appt: Appointment) {
-    setEditId(appt.id)
-    setShowForm(false)
-  }
-
-  function handleDelete(id: string) {
-    deleteAppt.mutate(id)
-  }
-
-  const editInitial = editingAppt ? {
-    date: editingAppt.date,
-    title: editingAppt.title,
-    time: editingAppt.time,
-    note: editingAppt.note ?? '',
-    reminderMinutes: editingAppt.reminderMinutes ?? 0,
-  } : undefined
 
   // ── Encart motivant ──
   const motivCard = (
@@ -350,18 +166,32 @@ export function AppointmentsPage() {
     </div>
   )
 
-  // ── Formulaire actif (add ou edit) ──
-  const activeForm = (showForm || editId) && (
+  const newForm = (
     <div className="card" style={{ padding: '1rem 1.125rem' }}>
-      <div style={{ fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-3)', fontFamily: 'JetBrains Mono, monospace', marginBottom: '0.75rem' }}>
-        {editId ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous'}
-      </div>
+      <h2 className="appt-form-title">Nouveau rendez-vous</h2>
       <AppointmentForm
-        initial={editInitial}
-        onSave={handleSave}
-        onCancel={() => { setShowForm(false); setEditId(null) }}
+        key={formKey}
+        initial={{ date: today }}
+        onSave={values => handleSave(values)}
+        onCancel={isDesktop ? undefined : () => setShowForm(false)}
+        autoFocus={!isDesktop}
       />
     </div>
+  )
+
+  // La modification s'ouvre à la place de la carte, là où l'on a appuyé
+  const renderAppt = (appt: Appointment, isPast = false) => editId === appt.id ? (
+    <div className="card" style={{ padding: '1rem 1.125rem' }}>
+      <h2 className="appt-form-title">Modifier le rendez-vous</h2>
+      <AppointmentForm initial={appt} onSave={values => handleSave(values, appt)} onCancel={() => setEditId(null)} />
+    </div>
+  ) : (
+    <AppointmentCard
+      appt={appt}
+      past={isPast}
+      onDelete={() => deleteAppt.mutate(appt.id)}
+      onEdit={() => { setEditId(appt.id); setShowForm(false) }}
+    />
   )
 
   // ── Liste RDV ──
@@ -375,18 +205,14 @@ export function AppointmentsPage() {
         </div>
         {upcoming.length === 0 ? (
           <div className="card" style={{ padding: '1.25rem', textAlign: 'center', color: 'var(--ink-3)', fontSize: '0.75rem', fontStyle: 'italic' }}>
-            Aucun rendez-vous à venir. Ajoutez-en un !
+            Aucun rendez-vous à venir.
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             <AnimatePresence>
               {upcoming.map((appt, i) => (
                 <motion.div key={appt.id} custom={i} variants={fadeUp} initial="hidden" animate="visible" exit={{ opacity: 0, y: -6 }}>
-                  <AppointmentCard
-                    appt={appt}
-                    onDelete={() => handleDelete(appt.id)}
-                    onEdit={() => handleEdit(appt)}
-                  />
+                  {renderAppt(appt)}
                 </motion.div>
               ))}
             </AnimatePresence>
@@ -402,13 +228,7 @@ export function AppointmentsPage() {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             {past.slice(0, 10).map(appt => (
-              <AppointmentCard
-                key={appt.id}
-                appt={appt}
-                past
-                onDelete={() => handleDelete(appt.id)}
-                onEdit={() => handleEdit(appt)}
-              />
+              <div key={appt.id}>{renderAppt(appt, true)}</div>
             ))}
           </div>
         </div>
@@ -420,7 +240,7 @@ export function AppointmentsPage() {
     <div style={{ padding: '0 0 2rem' }}>
       <PageHeader
         title="Rendez-vous"
-        action={
+        action={!isDesktop && (
           <button
             onClick={() => { setShowForm(s => !s); setEditId(null) }}
             type="button"
@@ -434,37 +254,25 @@ export function AppointmentsPage() {
             {showForm ? <X size={14} /> : <Plus size={14} />}
             {showForm ? 'Annuler' : 'Nouveau RDV'}
           </button>
-        }
+        )}
       />
 
       {isLoading ? (
         <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--ink-3)', fontSize: '0.75rem' }}>Chargement…</div>
       ) : isDesktop ? (
         /* ── VUE DESKTOP ── */
-        <div style={{ padding: '0 1.25rem', maxWidth: 1100, margin: '0 auto', display: 'grid', gridTemplateColumns: '1fr 300px', gap: '1rem', alignItems: 'start' }}>
-          {/* Colonne gauche : liste */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
-            {editId && activeForm}
-            {listContent}
-          </div>
+        <div style={{ padding: '0 1.25rem', maxWidth: 1100, margin: '0 auto', display: 'grid', gridTemplateColumns: '1fr 340px', gap: '1rem', alignItems: 'start' }}>
+          <div>{listContent}</div>
 
-          {/* Colonne droite : formulaire + encart */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
-            {!editId && (showForm ? activeForm : (
-              <div className="card" style={{ padding: '1rem 1.125rem' }}>
-                <div style={{ fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--ink-3)', fontFamily: 'JetBrains Mono, monospace', marginBottom: '0.75rem' }}>
-                  Nouveau rendez-vous
-                </div>
-                <AppointmentForm onSave={handleSave} />
-              </div>
-            ))}
+            {newForm}
             {motivCard}
           </div>
         </div>
       ) : (
         /* ── VUE MOBILE ── */
         <div style={{ padding: '0 1rem', display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
-          {activeForm}
+          {showForm && newForm}
           {listContent}
         </div>
       )}

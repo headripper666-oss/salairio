@@ -14,6 +14,7 @@ import { useAnnualSummaries } from '@/hooks/useAnnualSummaries'
 import { useAppointmentsMonth } from '@/hooks/useAppointments'
 import { useSettings } from '@/hooks/useSettings'
 import { monthKeyToLabel, toMonthKey, formatEuros, formatMinutes } from '@/utils/formatters'
+import { todayStr } from '@/utils/dateUtils'
 import { getMotivationalMessage, resolveCategory } from '@/utils/motivationalMessages'
 import type { CalendarDayEnriched } from '@/hooks/useCalendarMonth'
 import type { Appointment } from '@/types/firestore'
@@ -256,7 +257,7 @@ export function HomePage() {
   // ── Stats du mois ──
   const { workedCount, totalDays, overtimeMinutes, recuperationDays } = useMemo(() => {
     let worked = 0, total = 0, overtime = 0, recup = 0
-    const today = new Date().toISOString().slice(0, 10)
+    const today = todayStr()
     for (const [date, day] of dayMap.entries()) {
       const d = new Date(date + 'T00:00:00')
       if (d.getDay() === 0 || d.getDay() === 6) continue // exclure WE
@@ -282,7 +283,7 @@ export function HomePage() {
   }, [summaries, selectedYear])
 
   // ── Événements à venir ──
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayStr()
   const upcomingEvents = useMemo(() =>
     buildUpcomingEvents(dayMap, appointments, holidaySet, today),
     [dayMap, appointments, holidaySet, today]
