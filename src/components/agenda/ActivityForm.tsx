@@ -84,7 +84,8 @@ export function ActivityForm({ id, title, hint, date, time: time0, duration: dur
       {other && <button type="button" className="agenda-link" onClick={other.onClick}>{other.label}</button>}
       {app && (
         <div className="activity-app">
-          <a href={app.href} target={app.href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer" className="btn-ghost">
+          {/* Sur Android, pas de nouvel onglet : depuis l'app installée, Firefox l'ouvre vide */}
+          <a href={app.href} target={/Android/.test(navigator.userAgent) ? undefined : '_blank'} rel="noopener noreferrer" className="btn-ghost">
             Ouvrir {app.name} <ExternalLink size={15} aria-hidden="true" />
           </a>
           {app.note && <small>{app.note}</small>}
