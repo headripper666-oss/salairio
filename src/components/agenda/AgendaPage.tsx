@@ -151,7 +151,7 @@ export function AgendaPage() {
           fixedDuration={chosen}
           saveLabel={session ? 'Enregistrer' : 'Réserver'}
           canKeep={!session}
-          app={sports?.link ? { name: 'MuscuFlow', href: linkOn(sports.link, selected), note: 'Sur le Wi-Fi de la maison ou avec WireGuard.' } : undefined}
+          app={sports?.link ? { name: 'MuscuFlow', href: linkOn(sports.link, selected), vpn: sports.vpn ? linkOn(sports.vpn, selected) : undefined } : undefined}
           other={chosen ? (session.time ? { label: 'Laisser cette séance sans heure', onClick: () => { saveSportTime({ date: selected, time: '' }); close() } } : undefined)
             : session && { label: 'Retirer ce créneau', onClick: () => { saveSportSlot({ date: selected, slot: null }); close() } }}
           onSave={(at, durationMinutes) => {

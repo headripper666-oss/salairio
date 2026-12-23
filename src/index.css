@@ -1528,4 +1528,5 @@ input, button, select, textarea { font-family: inherit; }
 .kind-switch { margin-bottom: 0.875rem; }
 .kind-switch button { flex: 1 1 auto; padding-inline: 0.5rem; white-space: nowrap; }
 .activity-app { display: flex; flex-direction: column; gap: 0.35rem; padding-top: 0.875rem; border-top: 1px solid var(--rule); font-size: 0.78rem; color: var(--ink-2); }
-.activity-app a { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 42px; text-decoration: none; }
+.activity-app :is(a, button) { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 42px; text-decoration: none; }
+.activity-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }

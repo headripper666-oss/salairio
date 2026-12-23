@@ -2,7 +2,7 @@
 <html lang="fr">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Recette Salairio V1.3J</title>
+<title>Recette Salairio V1.3K</title>
 <style>
   body { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; background: #f4ecdc; color: #1d1a17; font: 1rem/1.5 system-ui, sans-serif; }
   h1, h2 { font-family: Georgia, serif; } h2 { margin: 2rem 0 .5rem; font-size: 1.15rem; }
@@ -10,7 +10,7 @@
   input { flex: none; width: 1.25rem; height: 1.25rem; margin-top: .15rem; accent-color: #b5723a; }
   label:has(:checked) { color: #6f675d; }
 </style>
-<h1>Recette Salairio V1.3J</h1>
+<h1>Recette Salairio V1.3K</h1>
 <p><strong id="total"></strong></p>
 <h2>Nouveautés de la V1.3H</h2>
 <label><input type="checkbox" id="h-saisie">Nouveau rendez-vous, date et heure remplies : « Conflit avec… » s'affiche avant d'enregistrer, avec le nom de l'activité.</label>
@@ -24,6 +24,9 @@
 <label><input type="checkbox" id="h-ouvrir">Sur le téléphone, toucher un ménage puis « Ouvrir TaskFlow », et une séance puis « Ouvrir MuscuFlow » (Wi-Fi de la maison ou WireGuard).</label>
 <label><input type="checkbox" id="i-firefox">Salairio installé avec Firefox : « Ouvrir MuscuFlow » affiche la semaine, et Retour revient à l'Agenda.</label>
 <label><input type="checkbox" id="j-jour">« Ouvrir MuscuFlow » et « Ouvrir TaskFlow » depuis un autre jour qu'aujourd'hui : l'app s'ouvre sur ce jour.</label>
+<label><input type="checkbox" id="k-maison">Wi-Fi de la maison, sans WireGuard : « Ouvrir MuscuFlow » l'ouvre. La première fois, Chrome demande l'accès au réseau local : accepter.</label>
+<label><input type="checkbox" id="k-vpn">4G/5G avec WireGuard : « Ouvrir MuscuFlow » l'ouvre aussi.</label>
+<label><input type="checkbox" id="k-rien">4G/5G sans WireGuard : un message le dit et propose « Réessayer », sans écran noir.</label>
 
 <h2>Agenda</h2>
 <label><input type="checkbox" id="ag-jour">Barre du bas, « Agenda » : le poste du jour, les rendez-vous et les créneaux libres, dans l'ordre.</label>

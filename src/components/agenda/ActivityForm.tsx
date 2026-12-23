@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ExternalLink } from 'lucide-react'
+import { OpenApp, type LinkedApp } from '@/components/agenda/OpenApp'
 import { SlotCheck } from '@/components/agenda/SlotCheck'
 import { endTime, formatDuration, toTime } from '@/engine/appointments'
 
@@ -20,7 +20,7 @@ interface ActivityFormProps {
   saveLabel: string
   /** Enregistrer reste possible sans rien changer. */
   canKeep: boolean
-  app?: { name: string; href: string; note?: string }
+  app?: LinkedApp
   other?: { label: string; onClick: () => void }
   onSave: (time: string, duration: number) => void
   onCancel: () => void
@@ -82,15 +82,7 @@ export function ActivityForm({ id, title, hint, date, time: time0, duration: dur
         <button type="submit" className="btn-primary" disabled={!canSave}>{saveLabel}</button>
       </div>
       {other && <button type="button" className="agenda-link" onClick={other.onClick}>{other.label}</button>}
-      {app && (
-        <div className="activity-app">
-          {/* Sur Android, pas de nouvel onglet : depuis l'app installée, Firefox l'ouvre vide */}
-          <a href={app.href} target={/Android/.test(navigator.userAgent) ? undefined : '_blank'} rel="noopener noreferrer" className="btn-ghost">
-            Ouvrir {app.name} <ExternalLink size={15} aria-hidden="true" />
-          </a>
-          {app.note && <small>{app.note}</small>}
-        </div>
-      )}
+      {app && <OpenApp {...app} />}
     </form>
   )
 }
