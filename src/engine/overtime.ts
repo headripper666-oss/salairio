@@ -1,4 +1,4 @@
-import type { UserSettings } from '@/types/firestore'
+import type { MajorationKey, UserSettings } from '@/types/firestore'
 import { isDimanche } from '@/utils/dateUtils'
 
 export function getShiftDurationMinutes(settings: UserSettings, shiftKey?: string): number {
@@ -15,20 +15,22 @@ export function computeOvertimeValuation(
   isFerie: boolean,
   settings: UserSettings,
 ): number {
-  const isPremierMai = date.endsWith('-05-01')
-  const isDim = isDimanche(date)
-  const basePerMin = settings.hourlyRateGross / 60
-  let rate: number
-
-  if (isPremierMai) {
-    rate = settings.majorationRules.find(r => r.key === 'premier_mai')?.ratePercent ?? 0
-  } else if (isFerie) {
-    rate = settings.majorationRules.find(r => r.key === 'ferie')?.ratePercent ?? 0
-  } else if (isDim) {
-    rate = settings.majorationRules.find(r => r.key === 'dimanche')?.ratePercent ?? 0
-  } else {
-    rate = settings.majorationRules.find(r => r.key === 'heure_supp_25')?.ratePercent ?? 0
+  // Taux d'une majoration, ou 0 si elle est désactivée dans les réglages
+  const rateOf = (key: MajorationKey) => {
+    const rule = settings.majorationRules.find(r => r.key === key)
+    return rule?.enabled ? rule.ratePercent : 0
   }
 
-  return minutes * basePerMin * (1 + rate / 100)
+  const rates = [rateOf('heure_supp_25')]
+  if (isDimanche(date)) rates.push(rateOf('dimanche'))
+  // Le 1er Mai remplace le férié : les deux ne s'additionnent jamais
+  const premierMaiRate = date.endsWith('-05-01') ? rateOf('premier_mai') : 0
+  if (premierMaiRate > 0) rates.push(premierMaiRate)
+  else if (isFerie) rates.push(rateOf('ferie'))
+
+  const rate = settings.majorationMode === 'cumul'
+    ? rates.reduce((sum, r) => sum + r, 0)
+    : Math.max(...rates)
+
+  return minutes * (settings.hourlyRateGross / 60) * (1 + rate / 100)
 }
