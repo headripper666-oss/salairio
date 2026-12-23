@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/store/authStore'
 import { useGoogleCalendar } from '@/hooks/useGoogleCalendar'
+import { useGoogleSyncStore } from '@/store/googleSyncStore'
 import {
   getAllAppointments,
   setAppointment,
@@ -97,6 +98,7 @@ export function useDeleteAppointment() {
     },
 
     onSuccess: (_data, id, context) => {
+      useGoogleSyncStore.getState().forget(id)
       const appt = context?.previous?.find(a => a.id === id)
       if (appt?.googleEventId) void unsyncAppointment(appt.googleEventId)
     },

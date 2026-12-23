@@ -1416,8 +1416,8 @@ function GoogleCalendarSection() {
         lineHeight: 1.5,
       }}>
         <span style={{ color: 'var(--amber)', fontWeight: 700 }}>Sync unidirectionnelle</span>
-        {' '}— Salairio → Google Agenda uniquement. La connexion est valide 60 min,
-        renouvelée automatiquement lors de l'ajout du prochain RDV.
+        {' '}— Salairio → Google Agenda uniquement. La connexion dure environ
+        une heure. Ensuite, Salairio propose de se reconnecter au prochain RDV ajouté, modifié ou supprimé.
       </div>
 
       {!GOOGLE_CALENDAR_ENABLED ? (

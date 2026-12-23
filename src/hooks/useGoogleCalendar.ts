@@ -5,6 +5,7 @@
 import { deleteField, doc, setDoc, serverTimestamp } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { useAuthStore } from '@/store/authStore'
+import { useGoogleSyncStore } from '@/store/googleSyncStore'
 import { useSettings } from '@/hooks/useSettings'
 import {
   requestGoogleToken,
@@ -27,7 +28,7 @@ export function useGoogleCalendar() {
     isTokenValid(settings.googleTokenExpiry)
   )
 
-  // Appelé depuis un bouton — ouvre le popup OAuth2 Google
+  // Appelé depuis un bouton — ouvre le popup OAuth2 Google, puis envoie ce qui attendait
   async function connect(): Promise<void> {
     const { token, expiry } = await requestGoogleToken()
     updateSettings({
@@ -35,6 +36,21 @@ export function useGoogleCalendar() {
       googleTokenExpiry: expiry,
       googleCalendarConnected: true,
     })
+    await sendPending(token)
+  }
+
+  // Ce qui échoue reste en attente pour la prochaine reconnexion
+  async function sendPending(token: string): Promise<void> {
+    const { pending, forget } = useGoogleSyncStore.getState()
+    for (const item of pending) {
+      try {
+        if ('appt' in item) await pushAppointment(token, item.appt)
+        else await deleteEvent(token, item.deletedEventId)
+        forget(item.id)
+      } catch (err) {
+        console.error('[GoogleCalendar] envoi en attente échoué:', err)
+      }
+    }
   }
 
   // Efface les tokens Google dans Firestore + supprime les événements pilule existants
@@ -80,23 +96,32 @@ export function useGoogleCalendar() {
     }
   }
 
-  // Sync un RDV vers Google Calendar — retourne le googleEventId
+  // Crée ou met à jour l'événement Google d'un RDV — retourne le googleEventId
+  async function pushAppointment(token: string, appt: Omit<Appointment, 'createdAt'>): Promise<string> {
+    if (appt.googleEventId) {
+      await updateEvent(token, appt.googleEventId, appt)
+      return appt.googleEventId
+    }
+    const googleEventId = await createEvent(token, appt)
+    // Persister le googleEventId dans Firestore (silencieusement)
+    await setGoogleEventId(uid!, appt.id, googleEventId)
+    queryClient.invalidateQueries({ queryKey: ['appointments', uid] })
+    return googleEventId
+  }
+
+  // Sync un RDV vers Google Calendar — session expirée : l'alerte propose de se reconnecter
   async function syncAppointment(appt: Omit<Appointment, 'createdAt'>): Promise<string | null> {
     if (!uid || !settings?.googleCalendarConnected) return null
-    const token = await ensureValidToken()
-    if (!token) return null
+    const token = settings.googleAccessToken
+    if (!token || !isTokenValid(settings.googleTokenExpiry)) {
+      useGoogleSyncStore.getState().queue({ id: appt.id, appt })
+      return null
+    }
 
+    // Une version plus ancienne pouvait attendre : elle ne doit plus partir
+    useGoogleSyncStore.getState().forget(appt.id)
     try {
-      if (appt.googleEventId) {
-        await updateEvent(token, appt.googleEventId, appt)
-        return appt.googleEventId
-      } else {
-        const googleEventId = await createEvent(token, appt)
-        // Persister le googleEventId dans Firestore (silencieusement)
-        await setGoogleEventId(uid, appt.id, googleEventId)
-        queryClient.invalidateQueries({ queryKey: ['appointments', uid] })
-        return googleEventId
-      }
+      return await pushAppointment(token, appt)
     } catch (err) {
       console.error('[GoogleCalendar] syncAppointment échoué:', err)
       return null
@@ -106,8 +131,11 @@ export function useGoogleCalendar() {
   // Supprime un événement Google Calendar
   async function unsyncAppointment(googleEventId: string): Promise<void> {
     if (!settings?.googleCalendarConnected) return
-    const token = await ensureValidToken()
-    if (!token) return
+    const token = settings.googleAccessToken
+    if (!token || !isTokenValid(settings.googleTokenExpiry)) {
+      useGoogleSyncStore.getState().queue({ id: googleEventId, deletedEventId: googleEventId })
+      return
+    }
     try {
       await deleteEvent(token, googleEventId)
     } catch (err) {

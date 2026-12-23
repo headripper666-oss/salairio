@@ -21,6 +21,7 @@ declare global {
             client_id: string
             scope: string
             callback: (response: { access_token?: string; error?: string }) => void
+            error_callback?: (error: { type: string }) => void
           }) => { requestAccessToken: () => void }
         }
       }
@@ -64,6 +65,8 @@ export async function requestGoogleToken(): Promise<{ token: string; expiry: num
           expiry: Date.now() + 55 * 60 * 1000, // 55 min (marge de 5 min)
         })
       },
+      // Fenêtre Google fermée ou bloquée : sans ça, la promesse resterait en attente pour toujours
+      error_callback: (error) => reject(new Error(error.type)),
     })
     client.requestAccessToken()
   })
