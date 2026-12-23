@@ -10,4 +10,8 @@ But : voir au même endroit le travail, les rendez-vous et les créneaux libres,
 
 Écarté : modifier les postes depuis la liste des conflits (la fiche du jour le fait déjà), et une vue mois (l'Accueil la donne).
 
-Suite : séances de MuscuFlow, puis ménage de TaskFlow.
+## Séances de sport (V1.3G)
+
+MuscuFlow (N150) envoie ses séances dans un document unique, relu chaque minute : une lecture par passage, loin de la limite gratuite. L'heure se change des deux côtés ; si les deux changent en même temps, l'Agenda l'emporte. Une séance prend sa durée, sans trajet. Le contenu se change dans MuscuFlow.
+
+Suite : prévenir dans MuscuFlow avant de choisir une heure occupée, puis ménage de TaskFlow.

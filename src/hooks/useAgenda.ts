@@ -3,7 +3,8 @@ import { useAuthStore } from '@/store/authStore'
 import { useSettings } from '@/hooks/useSettings'
 import { getCalendarDaysBetween } from '@/services/firestore/calendarDays'
 import { setConflictAccepted } from '@/services/firestore/settings'
-import type { UserSettings } from '@/types/firestore'
+import { getSports, setSportTime } from '@/services/firestore/sports'
+import type { SportSession, UserSettings } from '@/types/firestore'
 
 /** Les jours saisis entre deux dates comprises. */
 export function useCalendarRange(from: string, to: string) {
@@ -14,6 +15,35 @@ export function useCalendarRange(from: string, to: string) {
     enabled: !!uid,
     staleTime: 2 * 60 * 1000,
   })
+}
+
+/** Séances prévues dans MuscuFlow ; relues chaque minute tant que l'Agenda est à l'écran. */
+export function useSports() {
+  const uid = useAuthStore(s => s.user?.uid) ?? null
+  return useQuery({
+    queryKey: ['sports', uid],
+    queryFn: () => getSports(uid!),
+    enabled: !!uid,
+    staleTime: 30 * 1000,
+    refetchInterval: 60 * 1000,
+  })
+}
+
+/** Change l'heure d'une séance ; MuscuFlow la reprend en une minute environ. */
+export function useSaveSportTime() {
+  const uid = useAuthStore(s => s.user?.uid) ?? null
+  const queryClient = useQueryClient()
+  const key = ['sports', uid]
+
+  const { mutate } = useMutation({
+    mutationFn: ({ date, time }: { date: string; time: string }) => setSportTime(uid!, date, time),
+    onMutate: async ({ date, time }) => {
+      await queryClient.cancelQueries({ queryKey: key })
+      queryClient.setQueryData<SportSession[]>(key, old => old?.map(s => (s.date === date ? { ...s, time } : s)))
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+  })
+  return mutate
 }
 
 /** Conflits marqués « C'est voulu ». */

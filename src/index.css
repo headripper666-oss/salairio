@@ -1447,6 +1447,7 @@ input, button, select, textarea { font-family: inherit; }
 }
 .plan-row small { display: block; margin-top: 2px; font-size: 0.76rem; color: var(--ink-2); }
 .plan-row--rdv { border-color: rgba(214, 138, 60, 0.4); background: var(--brand-muted); }
+.plan-row--sport { border-color: rgba(107, 138, 90, 0.4); background: var(--positive-muted); }
 .plan-row--day { border-color: transparent; }
 .plan-row--free { border-color: transparent; color: var(--ink-2); }
 .plan-row--free .agenda-time { font-weight: 400; }
@@ -1492,8 +1493,11 @@ input, button, select, textarea { font-family: inherit; }
 }
 .week-block strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .week-block--rdv { left: 14%; border-color: rgba(214, 138, 60, 0.55); background: color-mix(in oklab, var(--amber) 28%, var(--paper-2)); }
+.week-block--sport { left: 14%; border-color: rgba(107, 138, 90, 0.55); background: color-mix(in oklab, var(--moss) 30%, var(--paper-2)); }
 .week-block--conflict { border-color: var(--conflict); }
 .week-block--short { padding-block: 1px; }
 .week-block--short span { display: none; }
 
 :is(.agenda, .conflicts) button:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+
+.appt-form-title.sport-title { margin-bottom: 0.25rem; }

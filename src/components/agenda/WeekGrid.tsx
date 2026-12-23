@@ -29,8 +29,8 @@ export function WeekGrid({ week, items, conflicting, selected, onSelect }: WeekG
         <div key={date} className={`week-col${date === selected ? ' week-col--on' : ''}`}>
           {items.filter(i => i.date === date).map((i, n, day) => {
             const top = y(local(i, i.start)), height = Math.max(20, y(local(i, i.end)) - top)
-            // Deux rendez-vous à la même heure : le second se décale pour laisser lire le premier
-            const shifted = i.kind === 'rdv' && day.slice(0, n).some(o => o.kind === 'rdv' && o.end > i.start)
+            // Deux activités à la même heure : la seconde se décale pour laisser lire la première
+            const shifted = i.kind !== 'travail' && day.slice(0, n).some(o => o.kind !== 'travail' && o.end > i.start)
             const s = i.status && STATUS_STYLES[i.status]
             return (
               <div key={i.id}>

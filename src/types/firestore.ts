@@ -238,3 +238,13 @@ export interface Appointment {
   googleEventId?: string     // ID de l'événement dans Google Calendar (si sync active)
   createdAt: Timestamp
 }
+
+// ─── Séance de sport ──────────────────────────────────────────────────────────
+// Écrite par MuscuFlow dans users/{uid}/integrations/muscuflow, champ `sessions` rangé par date.
+// Salairio n'y change que l'heure.
+export interface SportSession {
+  date: string
+  title: string            // nom du programme ; vide pour une séance composée
+  time: string             // HH:MM, vide = sans heure
+  durationMinutes: number
+}

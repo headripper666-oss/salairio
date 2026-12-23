@@ -1,8 +1,8 @@
 import { Plus } from 'lucide-react'
 import { DEFAULT_TRAVEL, formatDuration, toTime } from '@/engine/appointments'
-import { dayStart, formatRange, type AgendaItem } from '@/engine/agenda'
+import { dayStart, formatRange, sportTitle, type AgendaItem } from '@/engine/agenda'
 import { STATUS_STYLES } from '@/utils/colorUtils'
-import type { Appointment, CalendarDay } from '@/types/firestore'
+import type { Appointment, CalendarDay, SportSession } from '@/types/firestore'
 
 interface DayPlanProps {
   date: string
@@ -10,15 +10,18 @@ interface DayPlanProps {
   items: AgendaItem[]
   free: { start: number; end: number }[]
   untimed: Appointment[]
+  untimedSport?: SportSession
   /** Activités qui font partie d'un conflit à régler. */
   conflicting: Set<string>
+  onSelect: (item: AgendaItem) => void
   onEdit: (appt: Appointment) => void
+  onSport: (session: SportSession) => void
   onAdd: (time: string) => void
   onOpenDay: () => void
 }
 
 /** La journée dans l'ordre : ce qui est prévu, et les créneaux libres entre deux. */
-export function DayPlan({ date, day, items, free, untimed, conflicting, onEdit, onAdd, onOpenDay }: DayPlanProps) {
+export function DayPlan({ date, day, items, free, untimed, untimedSport, conflicting, onSelect, onEdit, onSport, onAdd, onOpenDay }: DayPlanProps) {
   const rows = [
     ...items.map(item => ({ start: item.start, item, slot: null })),
     ...free.map(slot => ({ start: slot.start, item: null, slot })),
@@ -37,9 +40,9 @@ export function DayPlan({ date, day, items, free, untimed, conflicting, onEdit, 
 
       {rows.map(({ item, slot }) => {
         if (slot) {
-          // Après le travail, laisser le temps du trajet si le créneau le permet
-          const afterWork = items.some(i => i.kind === 'travail' && i.end === slot.start) && slot.start + DEFAULT_TRAVEL < slot.end
-          const time = slot.start - dayStart(date) + (afterWork ? DEFAULT_TRAVEL : 0)
+          // Après le travail ou le sport, laisser le temps du trajet si le créneau le permet
+          const needsTravel = items.some(i => i.kind !== 'rdv' && i.end === slot.start) && slot.start + DEFAULT_TRAVEL < slot.end
+          const time = slot.start - dayStart(date) + (needsTravel ? DEFAULT_TRAVEL : 0)
           return (
             <li key={`libre-${slot.start}`}>
               <button type="button" className="plan-row plan-row--free" onClick={() => onAdd(toTime(time))} aria-label={`Libre ${formatRange(slot.start, slot.end)}, ajouter un rendez-vous`}>
@@ -57,7 +60,7 @@ export function DayPlan({ date, day, items, free, untimed, conflicting, onEdit, 
               type="button"
               className={`plan-row plan-row--${item!.kind}`}
               style={status && { background: STATUS_STYLES[status].bgCell, borderColor: STATUS_STYLES[status].borderColor }}
-              onClick={() => (appt ? onEdit(appt) : onOpenDay())}
+              onClick={() => onSelect(item!)}
             >
               <span className="agenda-time">{formatRange(item!.start, item!.end)}</span>
               <span>
@@ -70,6 +73,15 @@ export function DayPlan({ date, day, items, free, untimed, conflicting, onEdit, 
           </li>
         )
       })}
+
+      {untimedSport && (
+        <li>
+          <button type="button" className="plan-row plan-row--sport" onClick={() => onSport(untimedSport)}>
+            <span className="agenda-time">Sans heure</span>
+            <span>{sportTitle(untimedSport)}<small>{formatDuration(untimedSport.durationMinutes)}</small></span>
+          </button>
+        </li>
+      )}
 
       {untimed.map(appt => (
         <li key={appt.id}>

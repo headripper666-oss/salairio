@@ -10,7 +10,7 @@ interface ConflictListProps {
   conflicts: Conflict[]
   accepted: Conflict[]
   defaultOpen: boolean
-  onEdit: (appt: Appointment) => void
+  onSelect: (item: AgendaItem) => void
   onDuration: (appt: Appointment, minutes: number) => void
   onAccept: (key: string, value: boolean) => void
 }
@@ -35,7 +35,7 @@ function Line({ item }: { item: AgendaItem }) {
 }
 
 /** Conflits à venir. Repliée sur téléphone, pour laisser la place à la journée. */
-export function ConflictList({ conflicts, accepted, defaultOpen, onEdit, onDuration, onAccept }: ConflictListProps) {
+export function ConflictList({ conflicts, accepted, defaultOpen, onSelect, onDuration, onAccept }: ConflictListProps) {
   const [open, setOpen] = useState(defaultOpen)
   const [showAccepted, setShowAccepted] = useState(false)
   const n = conflicts.length
@@ -62,9 +62,9 @@ export function ConflictList({ conflicts, accepted, defaultOpen, onEdit, onDurat
                 </div>
               ))}
               <div className="conflict-actions">
-                {appts(c).map((a, _i, all) => (
-                  <button key={a.id} type="button" className="btn-primary" onClick={() => onEdit(a)}>
-                    {all.length > 1 ? `Modifier « ${a.title} »` : 'Modifier le rendez-vous'}
+                {[c.a, c.b].filter(i => i.kind !== 'travail').map(i => (
+                  <button key={i.id} type="button" className="btn-primary" onClick={() => onSelect(i)}>
+                    {i.kind === 'sport' ? "Changer l'heure du sport" : appts(c).length > 1 ? `Modifier « ${i.title} »` : 'Modifier le rendez-vous'}
                   </button>
                 ))}
                 <button type="button" className="btn-ghost" onClick={() => onAccept(c.key, true)}>C'est voulu</button>

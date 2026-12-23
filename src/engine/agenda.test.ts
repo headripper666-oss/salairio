@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildItems, findConflicts, freeSlots, formatRange } from './agenda'
+import { buildItems, findConflicts, freeSlots, formatRange, readSports } from './agenda'
 import { DEFAULT_SETTINGS } from './constants'
 
 const shifts = DEFAULT_SETTINGS.shifts
@@ -96,5 +96,35 @@ describe('freeSlots', () => {
     expect(slots(items([day('2026-12-24', 'matin')], [appt('a', '2026-12-24', '15:00', 30)]))).toEqual(['16:15 – 22:00'])
     expect(slots([], '18:32')).toEqual(['18:35 – 22:00'])
     expect(slots([], '21:45')).toEqual([])
+  })
+})
+
+describe('séances de sport', () => {
+  const sport = (time: string, durationMinutes = 40, title = 'Belly Sculpt') => ({ date: '2026-12-24', title, time, durationMinutes })
+  const avec = (days: never[], appts: never[], time: string) => buildItems(days, appts, shifts, [sport(time)])
+
+  it('prend sa durée, sans trajet, et se place dans la journée', () => {
+    const l = avec([day('2026-12-24', 'matin')], [], '18:30')
+    expect(l.map(i => [i.title, formatRange(i.busyStart, i.busyEnd)])).toEqual([['Travail, matin', '06:00 – 14:00'], ['Sport, Belly Sculpt', '18:30 – 19:10']])
+    expect(buildItems([], [], shifts, [sport('10:00', 40, '')])[0].title).toBe('Sport')
+    expect(buildItems([], [], shifts, [sport('')])).toEqual([])
+  })
+
+  it('gêne le travail, et le trajet d’un rendez-vous', () => {
+    expect(findConflicts(avec([day('2026-12-24', 'matin')], [], '13:30'))).toHaveLength(1)
+    expect(findConflicts(avec([day('2026-12-24', 'matin')], [], '14:00'))).toEqual([])
+    const kine = appt('kiné', '2026-12-24', '19:30', 30)
+    expect(findConflicts(avec([], [kine], '18:30'))).toHaveLength(1)
+    expect(findConflicts(avec([], [kine], '18:05'))).toEqual([])
+  })
+
+  it('retire son créneau du temps libre', () => {
+    expect(freeSlots('2026-12-24', avec([], [], '18:30')).map(s => formatRange(s.start, s.end))).toEqual(['07:00 – 18:30', '19:10 – 22:00'])
+  })
+
+  it('ignore ce qui est incomplet', () => {
+    expect(readSports(undefined)).toEqual([])
+    expect(readSports({ '2026-12-24': { time: '10:00' }, '2026-12-25': { title: '', time: '', durationMinutes: 45 } }))
+      .toEqual([{ date: '2026-12-25', title: '', time: '', durationMinutes: 45 }])
   })
 })

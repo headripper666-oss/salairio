@@ -1,6 +1,6 @@
 import { DAY, DEFAULT_TRAVEL, UNKNOWN_DURATION, toMinutes, toTime } from '@/engine/appointments'
 import { STATUS_STYLES } from '@/utils/colorUtils'
-import type { Appointment, CalendarDay, DayStatus, ShiftDefinition } from '@/types/firestore'
+import type { Appointment, CalendarDay, DayStatus, ShiftDefinition, SportSession } from '@/types/firestore'
 
 /**
  * Une activité à heure fixe. Les heures sont des minutes depuis un jour de référence,
@@ -8,7 +8,7 @@ import type { Appointment, CalendarDay, DayStatus, ShiftDefinition } from '@/typ
  */
 export interface AgendaItem {
   id: string
-  kind: 'travail' | 'rdv'
+  kind: 'travail' | 'rdv' | 'sport'
   date: string
   title: string
   start: number
@@ -18,6 +18,7 @@ export interface AgendaItem {
   busyEnd: number
   status?: DayStatus
   appt?: Appointment
+  sport?: SportSession
 }
 
 export interface Conflict { key: string; a: AgendaItem; b: AgendaItem }
@@ -42,7 +43,19 @@ export function formatDay(date: string): string {
   return new Date(`${date}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 }
 
-export function buildItems(days: CalendarDay[], appointments: Appointment[], shifts: ShiftDefinition[]): AgendaItem[] {
+/** Séances de MuscuFlow, rangées par date ; une entrée incomplète (séance retirée entre-temps) est ignorée. */
+export function readSports(sessions: unknown): SportSession[] {
+  return Object.entries((sessions ?? {}) as Record<string, Partial<SportSession>>).flatMap(([date, s]) =>
+    typeof s?.title === 'string' && typeof s.time === 'string' && Number(s.durationMinutes) > 0
+      ? [{ date, title: s.title, time: s.time, durationMinutes: Number(s.durationMinutes) }] : [],
+  )
+}
+
+export function sportTitle({ title }: SportSession): string {
+  return title ? `Sport, ${title}` : 'Sport'
+}
+
+export function buildItems(days: CalendarDay[], appointments: Appointment[], shifts: ShiftDefinition[], sports: SportSession[] = []): AgendaItem[] {
   const work = days.flatMap((d): AgendaItem[] => {
     const hours = d.status === 'jour_supp' ? EXTRA_DAY
       : d.status === 'matin' || d.status === 'apres_midi' ? shifts.find(s => s.key === d.status) : undefined
@@ -60,7 +73,15 @@ export function buildItems(days: CalendarDay[], appointments: Appointment[], shi
     const travel = appt.travelMinutes ?? DEFAULT_TRAVEL
     return [{ id: `rdv-${appt.id}`, kind: 'rdv', date: appt.date, title: appt.title, start, end, busyStart: start - travel, busyEnd: end + travel, appt }]
   })
-  return [...work, ...rdv].sort((a, b) => a.start - b.start || a.end - b.end)
+  // À la maison : pas de trajet
+  const sport = sports.flatMap((s): AgendaItem[] => {
+    const time = toMinutes(s.time)
+    if (time === null) return []
+    const start = dayStart(s.date) + time
+    const end = start + s.durationMinutes
+    return [{ id: `sport-${s.date}`, kind: 'sport', date: s.date, title: sportTitle(s), start, end, busyStart: start, busyEnd: end, sport: s }]
+  })
+  return [...work, ...rdv, ...sport].sort((a, b) => a.start - b.start || a.end - b.end)
 }
 
 /** Le trajet de l'un ne doit pas mordre sur l'autre ; deux trajets, eux, peuvent se confondre. */
