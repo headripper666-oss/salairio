@@ -1,4 +1,4 @@
-import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore'
+import { arrayRemove, arrayUnion, doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import type { UserSettings } from '@/types/firestore'
 
@@ -22,4 +22,9 @@ export async function setPillGoogleEventIds(
   ids: NonNullable<UserSettings['pillGoogleEventIds']>,
 ): Promise<void> {
   await updateDoc(ref(uid), { pillGoogleEventIds: ids })
+}
+
+// Ajoute ou retire une seule clé : deux appuis rapprochés ne s'effacent pas l'un l'autre.
+export async function setConflictAccepted(uid: string, key: string, accepted: boolean): Promise<void> {
+  await updateDoc(ref(uid), { acceptedConflicts: accepted ? arrayUnion(key) : arrayRemove(key) })
 }

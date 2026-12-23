@@ -1,7 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import {
   Home, TrendingUp, Timer, Banknote,
-  Settings2, CalendarRange, LogOut, CalendarDays, Sparkles,
+  Settings2, CalendarRange, LogOut, CalendarDays, CalendarClock, Sparkles,
 } from 'lucide-react'
 import { signOut } from '@/lib/firebase'
 import { auth } from '@/lib/firebase'
@@ -10,10 +10,11 @@ import { useNavigate } from 'react-router-dom'
 
 const NAV_ITEMS = [
   { path: '/home',         Icon: Home,          label: 'Accueil',           section: 'main' },
+  { path: '/agenda',       Icon: CalendarDays,  label: 'Agenda',            section: 'main' },
   { path: '/summary',      Icon: TrendingUp,    label: 'Synthèse mensuelle', section: 'main' },
   { path: '/counter',      Icon: Timer,         label: 'Compteur heures',   section: 'main' },
   { path: '/bonuses',      Icon: Banknote,      label: 'Primes',            section: 'main' },
-  { path: '/appointments', Icon: CalendarDays,  label: 'Rendez-vous',       section: 'main' },
+  { path: '/appointments', Icon: CalendarClock, label: 'Rendez-vous',       section: 'main' },
   { path: '/analyze',      Icon: Sparkles,      label: 'Analyse IA',        section: 'views' },
   { path: '/annual',       Icon: CalendarRange, label: 'Tableau annuel',    section: 'views' },
   { path: '/settings',     Icon: Settings2,     label: 'Réglages',          section: 'config' },

@@ -1,11 +1,11 @@
 import { NavLink, useLocation } from 'react-router-dom'
-import { Home, TrendingUp, Timer, Sparkles, Settings2 } from 'lucide-react'
+import { Home, TrendingUp, Timer, CalendarDays, Settings2 } from 'lucide-react'
 
 const NAV_ITEMS = [
   { path: '/home',     Icon: Home,       label: 'Accueil'  },
+  { path: '/agenda',   Icon: CalendarDays, label: 'Agenda' },
   { path: '/summary',  Icon: TrendingUp, label: 'Synthèse' },
   { path: '/counter',  Icon: Timer,      label: 'Compteur' },
-  { path: '/analyze',  Icon: Sparkles,   label: 'IA'       },
   { path: '/settings', Icon: Settings2,  label: 'Réglages' },
 ]
 

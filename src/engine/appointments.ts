@@ -1,17 +1,17 @@
 import type { Appointment } from '@/types/firestore'
 
 /** Temps bloqué avant le début et après la fin d'un rendez-vous (trajet, préparation). */
-const MARGIN = 45
+export const MARGIN = 45
 /** Durée comptée quand elle est inconnue : bloque jusqu'à 1 h 45 après le début. */
-const UNKNOWN_DURATION = 60
-const DAY = 24 * 60
+export const UNKNOWN_DURATION = 60
+export const DAY = 24 * 60
 
-function toMinutes(time: string): number | null {
+export function toMinutes(time: string): number | null {
   const m = /^(\d{1,2}):(\d{2})$/.exec(time)
   return m ? Number(m[1]) * 60 + Number(m[2]) : null
 }
 
-function toTime(minutes: number): string {
+export function toTime(minutes: number): string {
   const m = ((minutes % DAY) + DAY) % DAY
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 }

@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+import { buildItems, findConflicts, freeSlots, formatRange } from './agenda'
+import { DEFAULT_SETTINGS } from './constants'
+
+const shifts = DEFAULT_SETTINGS.shifts
+const day = (date: string, status: string) => ({ date, status }) as never
+const appt = (id: string, date: string, time: string, durationMinutes?: number) =>
+  ({ id, date, time, title: id, durationMinutes }) as never
+const items = (days: never[], appts: never[]) => buildItems(days, appts, shifts)
+const pairs = (days: never[], appts: never[]) => findConflicts(items(days, appts)).map(c => [c.a.id, c.b.id])
+
+describe('buildItems', () => {
+  it('prend les horaires de poste des réglages, dans l’ordre de la journée', () => {
+    const l = items([day('2026-12-24', 'matin')], [appt('dentiste', '2026-12-24', '16:00', 30)])
+    expect(l.map(i => [i.kind, formatRange(i.start, i.end), formatRange(i.busyStart, i.busyEnd)])).toEqual([
+      ['travail', '06:00 – 14:00', '06:00 – 14:00'],
+      ['rdv', '16:00 – 16:30', '15:15 – 17:15'],
+    ])
+  })
+
+  it('compte 8 h – 18 h pour un jour supplémentaire, rien pour un congé ou une récupération', () => {
+    const l = items([day('2026-12-24', 'jour_supp'), day('2026-12-25', 'conge_paye'), day('2026-12-26', 'recuperation'), day('2026-12-27', 'vide')], [])
+    expect(l.map(i => formatRange(i.start, i.end))).toEqual(['08:00 – 18:00'])
+  })
+
+  it('laisse de côté un rendez-vous sans heure', () => {
+    expect(items([], [appt('a', '2026-12-24', '')])).toEqual([])
+  })
+
+  it('suit un poste de nuit après minuit', () => {
+    const nuit = [{ ...shifts[0], startTime: '22:00', endTime: '06:00' }]
+    const l = buildItems([day('2026-12-24', 'matin')], [], nuit)
+    expect(formatRange(l[0].start, l[0].end)).toBe('22:00 – 06:00')
+    expect(l[0].end - l[0].start).toBe(480)
+  })
+})
+
+describe('findConflicts', () => {
+  it('compte le trajet : un rendez-vous à 14:00 gêne le poste du matin, à 14:45 non', () => {
+    const matin = [day('2026-12-24', 'matin')]
+    expect(pairs(matin, [appt('a', '2026-12-24', '14:00', 30)])).toHaveLength(1)
+    expect(pairs(matin, [appt('a', '2026-12-24', '14:45', 30)])).toEqual([])
+  })
+
+  it('ne compte le trajet qu’une fois entre deux rendez-vous', () => {
+    const premier = appt('a', '2026-12-24', '09:00', 60)
+    expect(pairs([], [premier, appt('b', '2026-12-24', '10:45', 30)])).toEqual([])
+    expect(pairs([], [premier, appt('b', '2026-12-24', '10:30', 30)])).toEqual([['rdv-a', 'rdv-b']])
+  })
+
+  it('une durée inconnue bloque jusqu’à 1 h 45 après le début ; la préciser peut lever le conflit', () => {
+    const soir = [day('2026-12-24', 'apres_midi')]
+    expect(pairs(soir, [appt('a', '2026-12-24', '12:30')])).toHaveLength(1)
+    expect(pairs(soir, [appt('a', '2026-12-24', '12:30', 45)])).toEqual([])
+  })
+
+  it('voit un conflit qui passe minuit', () => {
+    expect(pairs([day('2026-12-25', 'matin')], [appt('a', '2026-12-24', '23:00', 400)])).toHaveLength(1)
+  })
+
+  it('un conflit accepté revient si l’heure change', () => {
+    const cle = (t: string) => findConflicts(items([day('2026-12-24', 'matin')], [appt('a', '2026-12-24', t, 30)]))[0].key
+    expect(cle('13:00')).toBe(cle('13:00'))
+    expect(cle('13:00')).not.toBe(cle('13:30'))
+  })
+})
+
+describe('freeSlots', () => {
+  const slots = (l: ReturnType<typeof items>, now?: string) =>
+    freeSlots('2026-12-24', l, now ? { date: '2026-12-24', time: now } : undefined).map(s => formatRange(s.start, s.end))
+
+  it('donne les trous entre 7 h et 22 h, trajets retirés', () => {
+    expect(slots([])).toEqual(['07:00 – 22:00'])
+    expect(slots(items([day('2026-12-24', 'matin')], [appt('a', '2026-12-24', '16:00', 30)]))).toEqual(['14:00 – 15:15', '17:15 – 22:00'])
+  })
+
+  it('oublie les trous de moins de 30 minutes et ce qui est déjà passé', () => {
+    expect(slots(items([day('2026-12-24', 'matin')], [appt('a', '2026-12-24', '15:00', 30)]))).toEqual(['16:15 – 22:00'])
+    expect(slots([], '18:32')).toEqual(['18:35 – 22:00'])
+    expect(slots([], '21:45')).toEqual([])
+  })
+})

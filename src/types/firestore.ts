@@ -83,6 +83,7 @@ export interface UserSettings {
   googleTokenExpiry?: number      // timestamp ms d'expiration du token Google
   googleCalendarConnected?: boolean
   pillGoogleEventIds?: Record<string, { eventId: string; time: string }>  // { "2026-05-11": { eventId, time: "20:00" } }
+  acceptedConflicts?: string[]    // conflits d'agenda marqués « C'est voulu » (clés de engine/agenda.ts)
   mistralApiKey?: string          // clé API Mistral pour l'analyse IA des fiches de paie
   mistralModel?: string           // modèle Mistral utilisé (défaut: mistral-small-latest)
   mistralSystemPrompt?: string    // prompt système personnalisable (pour maintenance)

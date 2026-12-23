@@ -1,0 +1,90 @@
+import { DAY, MARGIN, UNKNOWN_DURATION, toMinutes, toTime } from '@/engine/appointments'
+import { STATUS_STYLES } from '@/utils/colorUtils'
+import type { Appointment, CalendarDay, DayStatus, ShiftDefinition } from '@/types/firestore'
+
+/**
+ * Une activité à heure fixe. Les heures sont des minutes depuis un jour de référence,
+ * pour que ce qui passe minuit se compare sans cas particulier.
+ */
+export interface AgendaItem {
+  id: string
+  kind: 'travail' | 'rdv'
+  date: string
+  title: string
+  start: number
+  end: number
+  /** Créneau vraiment pris, trajets compris. */
+  busyStart: number
+  busyEnd: number
+  status?: DayStatus
+  appt?: Appointment
+}
+
+export interface Conflict { key: string; a: AgendaItem; b: AgendaItem }
+
+/** Salairio ne connaît pas les horaires d'un jour supplémentaire : même hypothèse que TaskFlow. */
+const EXTRA_DAY = { startTime: '08:00', endTime: '18:00' }
+/** Journée où l'on cherche des créneaux libres, et durée minimale d'un créneau utile. */
+const FREE_FROM = 7 * 60
+const FREE_TO = 22 * 60
+const FREE_MIN = 30
+
+export function dayStart(date: string): number {
+  const [y, m, d] = date.split('-').map(Number)
+  return (Date.UTC(y, m - 1, d) / 86_400_000) * DAY
+}
+
+export function formatRange(start: number, end: number): string {
+  return `${toTime(start)} – ${toTime(end)}`
+}
+
+export function formatDay(date: string): string {
+  return new Date(`${date}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+}
+
+export function buildItems(days: CalendarDay[], appointments: Appointment[], shifts: ShiftDefinition[]): AgendaItem[] {
+  const work = days.flatMap((d): AgendaItem[] => {
+    const hours = d.status === 'jour_supp' ? EXTRA_DAY
+      : d.status === 'matin' || d.status === 'apres_midi' ? shifts.find(s => s.key === d.status) : undefined
+    const from = toMinutes(hours?.startTime ?? ''), to = toMinutes(hours?.endTime ?? '')
+    if (from === null || to === null) return []
+    const start = dayStart(d.date) + from
+    const end = dayStart(d.date) + to + (to <= from ? DAY : 0)
+    return [{ id: `travail-${d.date}`, kind: 'travail', date: d.date, title: `Travail, ${STATUS_STYLES[d.status].label.toLowerCase()}`, start, end, busyStart: start, busyEnd: end, status: d.status }]
+  })
+  const rdv = appointments.flatMap((appt): AgendaItem[] => {
+    const time = toMinutes(appt.time)
+    if (time === null) return []
+    const start = dayStart(appt.date) + time
+    const end = start + (appt.durationMinutes ?? UNKNOWN_DURATION)
+    return [{ id: `rdv-${appt.id}`, kind: 'rdv', date: appt.date, title: appt.title, start, end, busyStart: start - MARGIN, busyEnd: end + MARGIN, appt }]
+  })
+  return [...work, ...rdv].sort((a, b) => a.start - b.start || a.end - b.end)
+}
+
+/** Le trajet de l'un ne doit pas mordre sur l'autre ; deux trajets, eux, peuvent se confondre. */
+function clash(a: AgendaItem, b: AgendaItem): boolean {
+  return (a.busyStart < b.end && b.start < a.busyEnd) || (b.busyStart < a.end && a.start < b.busyEnd)
+}
+
+/** `items` est trié par heure de début. La clé contient les heures : un conflit accepté revient si l'une d'elles change. */
+export function findConflicts(items: AgendaItem[]): Conflict[] {
+  const sign = (i: AgendaItem) => `${i.id}@${i.start}-${i.end}`
+  return items.flatMap((a, i) => items.slice(i + 1).filter(b => clash(a, b)).map(b => ({ key: `${sign(a)}|${sign(b)}`, a, b })))
+}
+
+/** Créneaux libres d'un jour, trajets retirés ; aujourd'hui, seulement ce qui reste. */
+export function freeSlots(date: string, items: AgendaItem[], now?: { date: string; time: string }): { start: number; end: number }[] {
+  const day = dayStart(date)
+  let from = day + FREE_FROM
+  if (now?.date === date) from = Math.max(from, day + Math.ceil((toMinutes(now.time) ?? 0) / 5) * 5)
+  const slots: { start: number; end: number }[] = []
+  const add = (end: number) => { if (end - from >= FREE_MIN) slots.push({ start: from, end }) }
+  for (const i of [...items].sort((a, b) => a.busyStart - b.busyStart)) {
+    if (i.busyEnd <= from) continue
+    add(Math.min(i.busyStart, day + FREE_TO))
+    from = Math.max(from, i.busyEnd)
+  }
+  add(day + FREE_TO)
+  return slots
+}

@@ -1,0 +1,84 @@
+import { Plus } from 'lucide-react'
+import { MARGIN, formatDuration, toTime } from '@/engine/appointments'
+import { dayStart, formatRange, type AgendaItem } from '@/engine/agenda'
+import { STATUS_STYLES } from '@/utils/colorUtils'
+import type { Appointment, CalendarDay } from '@/types/firestore'
+
+interface DayPlanProps {
+  date: string
+  day?: CalendarDay
+  items: AgendaItem[]
+  free: { start: number; end: number }[]
+  untimed: Appointment[]
+  /** Activités qui font partie d'un conflit à régler. */
+  conflicting: Set<string>
+  onEdit: (appt: Appointment) => void
+  onAdd: (time: string) => void
+  onOpenDay: () => void
+}
+
+/** La journée dans l'ordre : ce qui est prévu, et les créneaux libres entre deux. */
+export function DayPlan({ date, day, items, free, untimed, conflicting, onEdit, onAdd, onOpenDay }: DayPlanProps) {
+  const rows = [
+    ...items.map(item => ({ start: item.start, item, slot: null })),
+    ...free.map(slot => ({ start: slot.start, item: null, slot })),
+  ].sort((a, b) => a.start - b.start)
+
+  return (
+    <ul className="day-plan">
+      {!items.some(i => i.kind === 'travail') && (
+        <li>
+          <button type="button" className="plan-row plan-row--day" onClick={onOpenDay}>
+            <span className="agenda-time">Poste</span>
+            <span>{day && day.status !== 'vide' ? STATUS_STYLES[day.status].label : 'Aucun'}</span>
+          </button>
+        </li>
+      )}
+
+      {rows.map(({ item, slot }) => {
+        if (slot) {
+          // Après le travail, laisser le temps du trajet si le créneau le permet
+          const afterWork = items.some(i => i.kind === 'travail' && i.end === slot.start) && slot.start + MARGIN < slot.end
+          const time = slot.start - dayStart(date) + (afterWork ? MARGIN : 0)
+          return (
+            <li key={`libre-${slot.start}`}>
+              <button type="button" className="plan-row plan-row--free" onClick={() => onAdd(toTime(time))} aria-label={`Libre ${formatRange(slot.start, slot.end)}, ajouter un rendez-vous`}>
+                <span className="agenda-time">{formatRange(slot.start, slot.end)}</span>
+                <span>Libre, {formatDuration(slot.end - slot.start)}</span>
+                <Plus size={16} aria-hidden="true" />
+              </button>
+            </li>
+          )
+        }
+        const { appt, status } = item!
+        return (
+          <li key={item!.id}>
+            <button
+              type="button"
+              className={`plan-row plan-row--${item!.kind}`}
+              style={status && { background: STATUS_STYLES[status].bgCell, borderColor: STATUS_STYLES[status].borderColor }}
+              onClick={() => (appt ? onEdit(appt) : onOpenDay())}
+            >
+              <span className="agenda-time">{formatRange(item!.start, item!.end)}</span>
+              <span>
+                {item!.title}
+                {appt && <small>Bloqué {formatRange(item!.busyStart, item!.busyEnd)}</small>}
+                {appt && appt.durationMinutes === undefined && <small>Durée inconnue, comptée 1 h</small>}
+                {conflicting.has(item!.id) && <small className="plan-conflict">En conflit</small>}
+              </span>
+            </button>
+          </li>
+        )
+      })}
+
+      {untimed.map(appt => (
+        <li key={appt.id}>
+          <button type="button" className="plan-row plan-row--rdv" onClick={() => onEdit(appt)}>
+            <span className="agenda-time">Sans heure</span>
+            <span>{appt.title}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}

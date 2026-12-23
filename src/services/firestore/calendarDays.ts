@@ -34,6 +34,11 @@ export async function getMonthCalendarDays(
   return snap.docs.map(d => d.data() as CalendarDay)
 }
 
+export async function getCalendarDaysBetween(uid: string, from: string, to: string): Promise<CalendarDay[]> {
+  const snap = await getDocs(query(col(uid), where('date', '>=', from), where('date', '<=', to)))
+  return snap.docs.map(d => d.data() as CalendarDay)
+}
+
 export async function getYearCalendarDays(
   uid: string,
   year: number,

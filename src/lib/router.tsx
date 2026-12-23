@@ -8,6 +8,7 @@ import { MonthlySummaryPage } from '@/components/summary/MonthlySummaryPage'
 import { BonusesPage } from '@/components/bonuses/BonusesPage'
 import { CounterHistoryPage } from '@/components/counter/CounterHistoryPage'
 import { AnnualPage } from '@/components/annual/AnnualPage'
+import { AgendaPage } from '@/components/agenda/AgendaPage'
 import { AppointmentsPage } from '@/components/appointments/AppointmentsPage'
 import { PayslipAnalyzerPage } from '@/components/payslip/PayslipAnalyzerPage'
 
@@ -26,6 +27,7 @@ export const router = createHashRouter([
     children: [
       { index: true, element: <Navigate to="/home" replace /> },
       { path: 'home',     element: <HomePage /> },
+      { path: 'agenda',   element: <AgendaPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'summary', element: <MonthlySummaryPage /> },
       { path: 'counter', element: <CounterHistoryPage /> },

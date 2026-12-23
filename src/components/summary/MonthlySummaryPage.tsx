@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Save } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -341,6 +342,11 @@ export function MonthlySummaryPage() {
                   <Save size={15} />
                   {isSaving ? 'Sauvegarde…' : "Sauvegarder l'estimation"}
                 </button>
+              </div>
+              <div style={{ marginTop: 10, textAlign: 'center' }}>
+                <Link to="/analyze" style={{ display: 'inline-block', padding: '8px 12px', fontSize: 13, color: '#4a443d', textUnderlineOffset: 3, textDecoration: 'underline' }}>
+                  Analyser ma fiche de paie
+                </Link>
               </div>
             </div>
 

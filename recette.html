@@ -2,7 +2,7 @@
 <html lang="fr">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Recette Salairio V1.3E</title>
+<title>Recette Salairio V1.3F</title>
 <style>
   body { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; background: #f4ecdc; color: #1d1a17; font: 1rem/1.5 system-ui, sans-serif; }
   h1, h2 { font-family: Georgia, serif; } h2 { margin: 2rem 0 .5rem; font-size: 1.15rem; }
@@ -10,8 +10,19 @@
   input { flex: none; width: 1.25rem; height: 1.25rem; margin-top: .15rem; accent-color: #b5723a; }
   label:has(:checked) { color: #6f675d; }
 </style>
-<h1>Recette Salairio V1.3E</h1>
+<h1>Recette Salairio V1.3F</h1>
 <p><strong id="total"></strong></p>
+<h2>Agenda</h2>
+<label><input type="checkbox" id="ag-jour">Barre du bas, « Agenda » : le poste du jour, les rendez-vous et les créneaux libres, dans l'ordre.</label>
+<label><input type="checkbox" id="ag-heures">Les heures de travail sont celles des Réglages ; un jour supplémentaire compte de 8 h à 18 h.</label>
+<label><input type="checkbox" id="ag-conflit">Un rendez-vous à moins de 45 min du travail apparaît dans « conflits à régler ».</label>
+<label><input type="checkbox" id="ag-duree">Choisir une durée dans le conflit : il disparaît si le rendez-vous ne gêne plus.</label>
+<label><input type="checkbox" id="ag-heure">« Changer l'heure » : le rendez-vous est déplacé, sans perdre sa note ni son lien Google.</label>
+<label><input type="checkbox" id="ag-voulu">« C'est voulu » : le conflit passe dans « acceptés », et revient si l'heure change.</label>
+<label><input type="checkbox" id="ag-libre">Toucher un créneau libre : le formulaire s'ouvre à la bonne date et à une heure possible.</label>
+<label><input type="checkbox" id="ag-semaine">Sur ordinateur, toute la semaine est visible d'un coup.</label>
+<label><input type="checkbox" id="ag-ia">L'analyse IA s'ouvre depuis le bas de l'estimation, dans la Synthèse.</label>
+
 <h2>Rendez-vous</h2>
 <label><input type="checkbox" id="ajout">Fiche d'un jour, « Ajouter un rendez-vous » : la fiche ne montre plus que ce formulaire.</label>
 <label><input type="checkbox" id="duree">Choisir une heure puis 30 min : la phrase « Occupé de… à… » change.</label>
@@ -31,7 +42,7 @@
 <label><input type="checkbox" id="reels">Synthèse : enregistrer un seul montant réel ne vide pas l'autre.</label>
 <label><input type="checkbox" id="sombre">Le mode nuit est lisible partout.</label>
 <script>
-  const cases = [...document.querySelectorAll('input')], cle = 'recette-salairio-1.3E'
+  const cases = [...document.querySelectorAll('input')], cle = 'recette-salairio-1.3F'
   const faits = new Set(JSON.parse(localStorage.getItem(cle) ?? '[]'))
   const montrer = () => { total.textContent = `${faits.size} vérifications faites sur ${cases.length}` }
   for (const c of cases) {

@@ -121,6 +121,7 @@ export function useCalendarDay() {
       queryClient.invalidateQueries({ queryKey: ['calendarMonth', uid, monthKey] })
       queryClient.invalidateQueries({ queryKey: ['counterMovements', uid] })
       queryClient.invalidateQueries({ queryKey: ['yearCalendarDays', uid] })
+      queryClient.invalidateQueries({ queryKey: ['calendarRange', uid] })
     },
   })
 
