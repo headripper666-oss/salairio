@@ -2,7 +2,7 @@
 <html lang="fr">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Recette Salairio V1.3G</title>
+<title>Recette Salairio V1.3H</title>
 <style>
   body { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; background: #f4ecdc; color: #1d1a17; font: 1rem/1.5 system-ui, sans-serif; }
   h1, h2 { font-family: Georgia, serif; } h2 { margin: 2rem 0 .5rem; font-size: 1.15rem; }
@@ -10,8 +10,19 @@
   input { flex: none; width: 1.25rem; height: 1.25rem; margin-top: .15rem; accent-color: #b5723a; }
   label:has(:checked) { color: #6f675d; }
 </style>
-<h1>Recette Salairio V1.3G</h1>
+<h1>Recette Salairio V1.3H</h1>
 <p><strong id="total"></strong></p>
+<h2>Nouveautés de la V1.3H</h2>
+<label><input type="checkbox" id="h-saisie">Nouveau rendez-vous, date et heure remplies : « Conflit avec… » s'affiche avant d'enregistrer, avec le nom de l'activité.</label>
+<label><input type="checkbox" id="h-libre">Toucher une heure après « Libre à » : elle remplit le champ et le conflit disparaît.</label>
+<label><input type="checkbox" id="h-info">Enregistrer malgré le conflit reste possible.</label>
+<label><input type="checkbox" id="h-accueil">Accueil : un bandeau indique le nombre de conflits, et ouvre leur liste dans l'Agenda. Sans conflit, il disparaît.</label>
+<label><input type="checkbox" id="h-sport">Agenda, « Ajouter », « Sport », « Réserver » : le créneau apparaît dans MuscuFlow en une à deux minutes.</label>
+<label><input type="checkbox" id="h-menage">Agenda, « Ajouter », « Ménage », « Bloquer » : TaskFlow y range ses tâches à sa prochaine mise à jour.</label>
+<label><input type="checkbox" id="h-place">Le ménage placé par TaskFlow est en pointillé. Il ne compte pas comme un conflit.</label>
+<label><input type="checkbox" id="h-liberer">Rouvrir le ménage bloqué et le libérer : TaskFlow reprend ses heures habituelles.</label>
+<label><input type="checkbox" id="h-ouvrir">Sur le téléphone, toucher un ménage puis « Ouvrir TaskFlow », et une séance puis « Ouvrir MuscuFlow » (Wi-Fi de la maison ou WireGuard).</label>
+
 <h2>Agenda</h2>
 <label><input type="checkbox" id="ag-jour">Barre du bas, « Agenda » : le poste du jour, les rendez-vous et les créneaux libres, dans l'ordre.</label>
 <label><input type="checkbox" id="ag-heures">Les heures de travail sont celles des Réglages ; un jour supplémentaire compte de 8 h à 18 h.</label>

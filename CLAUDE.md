@@ -49,9 +49,12 @@ npm run deploy    # build + déploiement GitHub Pages
 - Pas de dépendance serveur custom — tout est Firebase
 - Mobile-first : tester les vues mobile avant desktop
 - Rendez-vous : un seul formulaire (`components/appointments/AppointmentForm.tsx`), utilisé par la page et par la fiche du jour. Toujours enregistrer `{ ...existant, ...valeurs }`, sinon le lien Google Agenda est perdu
-- `durationMinutes` absent = durée inconnue, comptée 1 h. `travelMinutes` (aller simple, bloqué avant et après) absent = 45 min, 0 = aucun trajet : `engine/appointments.ts`. TaskFlow compte encore 45 min partout
+- `durationMinutes` absent = durée inconnue, comptée 1 h. `travelMinutes` (aller simple, bloqué avant et après) absent = 45 min, 0 = aucun trajet : `engine/appointments.ts`. TaskFlow lit ces deux champs depuis la 1.4.0, avec les mêmes valeurs par défaut
 - Agenda : calcul dans `engine/agenda.ts` (travail d'après `settings.shifts`, jour supp. 8 h – 18 h comme TaskFlow, créneaux libres de 7 h à 22 h, conflits sur 60 jours). « C'est voulu » = clé dans `settings.acceptedConflicts`, qui contient les heures et le trajet
-- Séances de sport : MuscuFlow écrit un seul document, `users/{uid}/integrations/muscuflow` (`sessions` par date : `title`, `time`, `durationMinutes`). Salairio n'y change que `sessions.<date>.time` (`services/firestore/sports.ts`), jamais le reste
+- Sport : `users/{uid}/integrations/muscuflow` (`url`, et `sessions` par date : `title`, `time`, `durationMinutes`, `slot`). MuscuFlow écrit les séances ; Salairio n'y change que l'heure d'une séance choisie, ou un créneau réservé (`slot: true`) en entier
+- Ménage : `users/{uid}/integrations/taskflow` (`lien`, `days` écrits par TaskFlow ; `menage` par date écrit par Salairio, une seule plage par jour). `days` = placé par TaskFlow, donc `flexible` : jamais en conflit. `menage` = bloqué, ferme
+- Ces deux documents passent par `services/firestore/activities.ts`, toujours en ne touchant que la date voulue. L'adresse ou le lien présent = app reliée : sinon ni ajout ni bouton « Ouvrir »
+- `SlotCheck.tsx` (conflit et « Libre à » pendant la saisie) sert aux rendez-vous, au sport et au ménage. Il informe, il ne bloque jamais l'enregistrement
 - Rappels programmés une fois pour toute l'app (`AppLayout`), jamais selon le mois affiché
 
 ## Commandes autorisées

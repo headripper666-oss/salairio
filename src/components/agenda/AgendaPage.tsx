@@ -94,7 +94,8 @@ export function AgendaPage() {
   function selectItem(item: AgendaItem) {
     if (item.appt) edit(item.appt)
     else if (item.sport) openActivity('sport', item.date)
-    else if (item.chore) openActivity('menage', item.date, item.chore.time, item.chore.durationMinutes)
+    else if (item.chore && item.date >= today) openActivity('menage', item.date, item.chore.time, item.chore.durationMinutes)
+    else if (item.chore) select(item.date) // passé : plus rien à bloquer
     else { select(item.date); setDrawerDate(item.date) }
   }
 
