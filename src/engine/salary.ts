@@ -7,6 +7,7 @@ export interface GrossBasePeriod {
   rateEurosPerHour: number
   days: number
   totalDaysInMonth: number
+  hours: number  // heures payées sur la période
   amount: number
 }
 
@@ -53,19 +54,19 @@ function isActiveOn(p: HourlyRatePeriod, date: string): boolean {
   return p.startDate <= date && (p.endDate ?? '9999-12-31') >= date
 }
 
-// Brut de chaque période = heures travaillées pendant la période × son taux.
+// Heures travaillées pendant chaque période, à payer à son taux.
 // Un jour hors période n'est pas payé ; si deux périodes se chevauchent, la plus récente l'emporte.
-function computeWorkedAmounts(periods: HourlyRatePeriod[], days: CalendarDay[], settings: UserSettings): number[] {
-  const amounts = periods.map(() => 0)
+function computeWorkedHours(periods: HourlyRatePeriod[], days: CalendarDay[], settings: UserSettings): number[] {
+  const hours = periods.map(() => 0)
   for (const d of days) {
     const current = periods
       .filter(p => isActiveOn(p, d.date))
       .sort((a, b) => b.startDate.localeCompare(a.startDate))[0]
     if (!current) continue
     const minutes = computeWorkedDays([{ ...d, overtimeMinutes: 0 }], settings).totalMinutes
-    amounts[periods.indexOf(current)] += (minutes / 60) * current.rateEurosPerHour
+    hours[periods.indexOf(current)] += minutes / 60
   }
-  return amounts
+  return hours
 }
 
 function computeGrossBase(
@@ -85,7 +86,7 @@ function computeGrossBase(
     const amount = hourlyRateGross * monthlyBaseHours
     return {
       grossBase: amount,
-      grossBasePeriods: [{ label: 'Salaire de base', rateEurosPerHour: hourlyRateGross, days: totalDays, totalDaysInMonth: totalDays, amount }],
+      grossBasePeriods: [{ label: 'Salaire de base', rateEurosPerHour: hourlyRateGross, days: totalDays, totalDaysInMonth: totalDays, hours: monthlyBaseHours, amount }],
       activePeriods: [],
       isProrated: false,
       prorataRatio: 1,
@@ -107,8 +108,9 @@ function computeGrossBase(
     const fromDay = parseInt(from.split('-')[2], 10)
     const toDay = parseInt(to.split('-')[2], 10)
     const days = Math.max(0, toDay - fromDay + 1)
-    const amount = (days / totalDays) * monthlyBaseHours * p.rateEurosPerHour
-    return { label: p.label, rateEurosPerHour: p.rateEurosPerHour, days, totalDaysInMonth: totalDays, amount }
+    const hours = (days / totalDays) * monthlyBaseHours
+    const amount = hours * p.rateEurosPerHour
+    return { label: p.label, rateEurosPerHour: p.rateEurosPerHour, days, totalDaysInMonth: totalDays, hours, amount }
   })
 
   const grossBase = grossBasePeriods.reduce((sum, r) => sum + r.amount, 0)
@@ -140,14 +142,14 @@ export function computeMonthlySalary(input: SalaryInput): SalaryResult {
 
   // Si le calendrier est rempli et le mois est partiel : brut = heures réelles × taux du jour
   // Sinon : brut calculé par les périodes RH (jours)
-  const workedAmounts = (calendarFilled && isProrated)
-    ? computeWorkedAmounts(activePeriods, input.calendarDays ?? [], settings)
+  const workedHours = (calendarFilled && isProrated)
+    ? computeWorkedHours(activePeriods, input.calendarDays ?? [], settings)
     : null
-  const grossBasePeriods = workedAmounts
-    ? grossBasePeriodsFromPeriod.map((p, i) => ({ ...p, amount: workedAmounts[i] }))
+  const grossBasePeriods = workedHours
+    ? grossBasePeriodsFromPeriod.map((p, i) => ({ ...p, hours: workedHours[i], amount: workedHours[i] * p.rateEurosPerHour }))
     : grossBasePeriodsFromPeriod
-  const grossBase = workedAmounts
-    ? workedAmounts.reduce((sum, amount) => sum + amount, 0)
+  const grossBase = workedHours
+    ? grossBasePeriods.reduce((sum, p) => sum + p.amount, 0)
     : grossBaseFromPeriod
   const prorataRatio = settings.monthlyBaseHours > 0 ? workedBaseHours / settings.monthlyBaseHours : prorataRatioFromPeriod
   const ancienneteBase = settings.ancienneteBaseSalaire ?? grossBase

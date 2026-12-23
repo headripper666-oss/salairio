@@ -84,3 +84,20 @@ describe('computeMonthlySalary — cas inchangés', () => {
     expect(r.grossBase).toBeCloseTo(151.67 * 15)
   })
 })
+
+describe('computeMonthlySalary — heures de chaque période (reçu)', () => {
+  const heures = (jours: CalendarDay[]) =>
+    calcule([posteA, posteB], jours).grossBasePeriods.map(p => p.hours)
+
+  it('calendrier rempli : heures travaillées pendant la période', () => {
+    const [a, b] = heures(vingtMatins.slice(0, 15))
+    expect(a).toBeCloseTo((10 * 454) / 60)
+    expect(b).toBeCloseTo((5 * 454) / 60)
+  })
+
+  it('calendrier vide : prorata des 151,67 h', () => {
+    const [a, b] = heures([])
+    expect(a).toBeCloseTo(151.67 / 2)
+    expect(b).toBeCloseTo(151.67 / 2)
+  })
+})
