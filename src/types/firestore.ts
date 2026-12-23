@@ -79,6 +79,10 @@ export interface UserSettings {
   anciennetePct?: number          // majoration ancienneté (% du salaire de référence du poste)
   ancienneteBaseSalaire?: number  // salaire de référence du poste pour calcul ancienneté (€/mois)
   gotifyToken?: string            // token Gotify personnel pour les notifications push
+  googleAccessToken?: string      // access_token OAuth2 Google Calendar (valide 60 min)
+  googleTokenExpiry?: number      // timestamp ms d'expiration du token Google
+  googleCalendarConnected?: boolean
+  pillGoogleEventIds?: Record<string, { eventId: string; time: string }>  // { "2026-05-11": { eventId, time: "20:00" } }
   mistralApiKey?: string          // clé API Mistral pour l'analyse IA des fiches de paie
   mistralModel?: string           // modèle Mistral utilisé (défaut: mistral-small-latest)
   mistralSystemPrompt?: string    // prompt système personnalisable (pour maintenance)
@@ -228,5 +232,6 @@ export interface Appointment {
   time: string               // "14:30"
   reminderMinutes?: number   // 0 = pas de rappel, 15, 30, 60, 1440…
   note?: string
+  googleEventId?: string     // ID de l'événement dans Google Calendar (si sync active)
   createdAt: Timestamp
 }

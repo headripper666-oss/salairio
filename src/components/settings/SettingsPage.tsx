@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useMemo } from 'react'
 import {
   DollarSign, Clock, Zap, TrendingUp, CalendarDays, Bell,
   ChevronDown, ChevronLeft, ChevronRight, Plus, Trash2, Check, AlertTriangle,
-  Smartphone, ExternalLink, Sparkles, Eye, EyeOff, RotateCcw, FileText,
+  Smartphone, ExternalLink, Sparkles, Eye, EyeOff, RotateCcw, FileText, Calendar,
 } from 'lucide-react'
 import { requestNotificationPermission, scheduleNotification, isNotificationGranted, getScheduledIds } from '@/hooks/useNotifications'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -19,6 +19,9 @@ import { useAuthStore } from '@/store/authStore'
 import { useQueryClient } from '@tanstack/react-query'
 import type { UserSettings, MajorationRule, ShiftDefinition } from '@/types/firestore'
 import { DEFAULT_SYSTEM_PROMPT } from '@/services/mistral'
+import { useGoogleCalendar } from '@/hooks/useGoogleCalendar'
+import { getAllAppointments, setAppointment } from '@/services/firestore/appointments'
+import { deleteEvent, GOOGLE_CALENDAR_ENABLED } from '@/services/googleCalendar'
 
 // ─── Hook save indicator ───────────────────────────────────────────────────────
 function useSaveIndicator() {
@@ -1306,7 +1309,219 @@ function GotifySection() {
 }
 
 // ═══════════════════════════════════════════════════════════
-// SECTION 8 — Analyse IA (Mistral)
+// SECTION 8 — Google Agenda
+// ═══════════════════════════════════════════════════════════
+function GoogleCalendarSection() {
+  const { isConnected, connect, disconnect, ensureValidToken } = useGoogleCalendar()
+  const { settings, updateSettings } = useSettings()
+  const uid = useAuthStore(s => s.user?.uid) ?? null
+  const [isConnecting, setIsConnecting] = useState(false)
+  const [isCleaning, setIsCleaning] = useState(false)
+  const [isCleaningPill, setIsCleaningPill] = useState(false)
+  const [cleanResult, setCleanResult] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  async function handleConnect() {
+    setIsConnecting(true)
+    setError(null)
+    try {
+      await connect()
+    } catch (err) {
+      setError('Connexion annulée ou échouée. Réessaie.')
+      console.error('[GoogleCalendar] connect:', err)
+    } finally {
+      setIsConnecting(false)
+    }
+  }
+
+  async function handleDisconnect() {
+    await disconnect()
+  }
+
+  async function handleCleanup() {
+    if (!uid) return
+    setIsCleaning(true)
+    setCleanResult(null)
+    try {
+      const token = await ensureValidToken()
+      if (!token) { setCleanResult('Token expiré, reconnecte-toi.'); return }
+
+      let count = 0
+
+      // Supprimer les événements RDV
+      const appts = await getAllAppointments(uid)
+      for (const appt of appts) {
+        if (appt.googleEventId) {
+          await deleteEvent(token, appt.googleEventId).catch(() => {})
+          await setAppointment(uid, { ...appt, googleEventId: undefined })
+          count++
+        }
+      }
+
+      // Supprimer les rappels pilule
+      const pillIds = settings?.pillGoogleEventIds ?? {}
+      for (const { eventId } of Object.values(pillIds as Record<string, { eventId: string; time: string }>)) {
+        await deleteEvent(token, eventId).catch(() => {})
+        count++
+      }
+      if (Object.keys(pillIds).length > 0) {
+        updateSettings({ pillGoogleEventIds: {} })
+      }
+
+      setCleanResult(`${count} événement${count > 1 ? 's' : ''} supprimé${count > 1 ? 's' : ''} de Google Agenda.`)
+    } catch {
+      setCleanResult('Erreur lors du nettoyage.')
+    } finally {
+      setIsCleaning(false)
+    }
+  }
+
+  async function handleCleanupPill() {
+    setIsCleaningPill(true)
+    setCleanResult(null)
+    try {
+      const token = await ensureValidToken()
+      if (!token) { setCleanResult('Token expiré, reconnecte-toi d\'abord.'); return }
+
+      const pillIds = settings?.pillGoogleEventIds ?? {}
+      const entries = Object.values(pillIds as Record<string, { eventId: string; time: string }>)
+      for (const { eventId } of entries) {
+        await deleteEvent(token, eventId).catch(() => {})
+      }
+      if (entries.length > 0) updateSettings({ pillGoogleEventIds: {} })
+      setCleanResult(`${entries.length} rappel${entries.length > 1 ? 's' : ''} 💊 supprimé${entries.length > 1 ? 's' : ''}.`)
+    } catch {
+      setCleanResult('Erreur lors du nettoyage.')
+    } finally {
+      setIsCleaningPill(false)
+    }
+  }
+
+  return (
+    <AccordionSection icon={<Calendar size={16} />} title="Google Agenda" saved={false}>
+      <p style={{ fontSize: '0.78rem', color: 'var(--ink-3)', margin: '0 0 12px' }}>
+        Synchronise tes rendez-vous Salairio vers Google Agenda avec des rappels natifs
+        (24h et 1h avant). Les notifications arrivent directement sur ton téléphone via
+        l'application Google Agenda.
+      </p>
+
+      <div style={{
+        padding: '0.75rem 1rem',
+        borderRadius: 8,
+        background: 'var(--paper-3)',
+        border: '1px solid var(--rule)',
+        marginBottom: 12,
+        fontSize: '0.72rem',
+        color: 'var(--ink-3)',
+        lineHeight: 1.5,
+      }}>
+        <span style={{ color: 'var(--amber)', fontWeight: 700 }}>Sync unidirectionnelle</span>
+        {' '}— Salairio → Google Agenda uniquement. La connexion est valide 60 min,
+        renouvelée automatiquement lors de l'ajout du prochain RDV.
+      </div>
+
+      {!GOOGLE_CALENDAR_ENABLED ? (
+        <div style={{ fontSize: '0.72rem', color: 'var(--ink-4)', fontStyle: 'italic' }}>
+          Sync Google désactivée en développement local — fonctionne uniquement en prod.
+        </div>
+      ) : isConnected ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span style={{
+              display: 'flex', alignItems: 'center', gap: 5,
+              fontSize: '0.72rem', fontWeight: 600,
+              color: '#4a8a5a',
+              background: 'rgba(74,138,90,0.1)',
+              border: '1px solid rgba(74,138,90,0.25)',
+              borderRadius: 6, padding: '4px 10px',
+            }}>
+              <Check size={12} /> Connecté à Google Agenda
+            </span>
+            <button
+              onClick={handleDisconnect}
+              type="button"
+              style={{
+                fontSize: '0.7rem', padding: '4px 10px',
+                borderRadius: 6, border: '1px solid var(--rule)',
+                background: 'transparent', color: 'var(--ink-3)',
+                cursor: 'pointer',
+              }}
+            >
+              Déconnecter
+            </button>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button
+              onClick={handleCleanup}
+              disabled={isCleaning}
+              type="button"
+              style={{
+                fontSize: '0.7rem', padding: '4px 10px',
+                borderRadius: 6, border: '1px solid rgba(200,112,103,0.3)',
+                background: 'transparent', color: 'var(--rose)',
+                cursor: isCleaning ? 'default' : 'pointer',
+              }}
+            >
+              {isCleaning ? 'Nettoyage…' : '🗑 Supprimer tous les événements Salairio'}
+            </button>
+            {cleanResult && (
+              <span style={{ fontSize: '0.7rem', color: 'var(--ink-3)' }}>{cleanResult}</span>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <button
+            onClick={handleConnect}
+            disabled={isConnecting}
+            type="button"
+            style={{
+              display: 'flex', alignItems: 'center', gap: 8,
+              padding: '0.5rem 0.875rem', borderRadius: 8,
+              border: 'none',
+              background: isConnecting ? 'var(--paper-3)' : 'var(--amber)',
+              color: isConnecting ? 'var(--ink-3)' : '#fff',
+              fontSize: '0.78rem', fontWeight: 600,
+              cursor: isConnecting ? 'default' : 'pointer',
+              alignSelf: 'flex-start',
+            }}
+          >
+            <Calendar size={14} />
+            {isConnecting ? 'Connexion en cours…' : 'Connecter Google Agenda'}
+          </button>
+          {error && (
+            <span style={{ fontSize: '0.72rem', color: 'var(--rose)' }}>{error}</span>
+          )}
+        </div>
+      )}
+
+      {/* Bouton nettoyage pilule — toujours visible si des IDs existent */}
+      {settings?.pillGoogleEventIds && Object.keys(settings.pillGoogleEventIds).length > 0 && (
+        <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
+          <button
+            onClick={handleCleanupPill}
+            disabled={isCleaningPill}
+            type="button"
+            style={{
+              fontSize: '0.7rem', padding: '4px 10px',
+              borderRadius: 6, border: '1px solid rgba(200,112,103,0.3)',
+              background: 'transparent', color: 'var(--rose)',
+              cursor: isCleaningPill ? 'default' : 'pointer',
+            }}
+          >
+            {isCleaningPill ? 'Suppression…' : '💊 Supprimer tous les rappels pilule'}
+          </button>
+          {cleanResult && (
+            <span style={{ fontSize: '0.7rem', color: 'var(--ink-3)' }}>{cleanResult}</span>
+          )}
+        </div>
+      )}
+    </AccordionSection>
+  )
+}
+
+// ═══════════════════════════════════════════════════════════
+// SECTION 9 — Analyse IA (Mistral)
 // ═══════════════════════════════════════════════════════════
 function MistralSection() {
   const { settings, updateSettings } = useSettings()
@@ -1782,6 +1997,7 @@ export function SettingsPage() {
         <HolidaySection />
         <RemindersSection />
         <GotifySection />
+        <GoogleCalendarSection />
         <MistralSection />
         <DangerZoneSection />
       </motion.div>

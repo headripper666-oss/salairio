@@ -7,6 +7,7 @@ import { DayNoteInput } from './DayNoteInput'
 import { formatDateFR } from '@/utils/formatters'
 import { useCalendarDay } from '@/hooks/useCalendarDay'
 import { useAppointmentsMonth, useSaveAppointment, useDeleteAppointment } from '@/hooks/useAppointments'
+import { useGoogleCalendar } from '@/hooks/useGoogleCalendar'
 import { computeOvertimeValuation } from '@/engine/overtime'
 import { useSettings } from '@/hooks/useSettings'
 import type { CalendarDay, DayStatus } from '@/types/firestore'
@@ -56,9 +57,14 @@ export function DayDrawer({ date, year, month, existingDay, isFerie, onClose }: 
   const { settings } = useSettings()
   const isDesktop = useIsDesktop()
 
+  const { syncAppointment, unsyncAppointment } = useGoogleCalendar()
   const { appointments } = useAppointmentsMonth(year, month)
-  const saveAppt = useSaveAppointment(year, month)
-  const deleteAppt = useDeleteAppointment(year, month)
+  const saveAppt = useSaveAppointment(year, month, {
+    onGoogleSync: (appt) => syncAppointment(appt).then(() => undefined),
+  })
+  const deleteAppt = useDeleteAppointment(year, month, {
+    onGoogleUnsync: unsyncAppointment,
+  })
 
   const dayAppts = date ? appointments.filter(a => a.date === date) : []
 

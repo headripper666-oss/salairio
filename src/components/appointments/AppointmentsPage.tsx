@@ -1,9 +1,10 @@
 import { useState, useMemo, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import type { Variants } from 'framer-motion'
-import { Plus, Trash2, Clock, Bell, BellOff, Pencil, X, Check } from 'lucide-react'
+import { Plus, Trash2, Clock, Bell, BellOff, Pencil, X, Check, CalendarCheck } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useAllAppointments, useSaveAppointment, useDeleteAppointment } from '@/hooks/useAppointments'
+import { useGoogleCalendar } from '@/hooks/useGoogleCalendar'
 import { getMotivationalMessage } from '@/utils/motivationalMessages'
 import { useUIStore } from '@/store/uiStore'
 import type { Appointment } from '@/types/firestore'
@@ -216,6 +217,11 @@ function AppointmentCard({
             {appt.reminderMinutes ? <Bell size={10} /> : <BellOff size={10} />}
             {reminderLabel(appt.reminderMinutes)}
           </span>
+          {appt.googleEventId && (
+            <span title="Synchronisé avec Google Agenda" style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: '0.65rem', color: '#4a8a5a', fontFamily: 'JetBrains Mono, monospace' }}>
+              <CalendarCheck size={10} /> Google
+            </span>
+          )}
         </div>
         {appt.note && (
           <div style={{ fontSize: '0.65rem', color: 'var(--ink-3)', marginTop: 4, lineHeight: 1.4 }}>
@@ -250,8 +256,14 @@ function AppointmentCard({
 export function AppointmentsPage() {
   const { isDark } = useUIStore()
   const { data: allAppts = [], isLoading } = useAllAppointments()
-  const saveAppt = useSaveAppointment(0, 0)
-  const deleteAppt = useDeleteAppointment(0, 0)
+  const { syncAppointment, unsyncAppointment } = useGoogleCalendar()
+
+  const saveAppt = useSaveAppointment(0, 0, {
+    onGoogleSync: (appt) => syncAppointment(appt).then(() => undefined),
+  })
+  const deleteAppt = useDeleteAppointment(0, 0, {
+    onGoogleUnsync: unsyncAppointment,
+  })
 
   const [showForm, setShowForm] = useState(false)
   const [editId, setEditId] = useState<string | null>(null)
@@ -279,6 +291,7 @@ export function AppointmentsPage() {
 
   function handleSave(form: FormState) {
     const id = editId ?? crypto.randomUUID()
+    const existingGoogleEventId = editId ? allAppts.find(a => a.id === editId)?.googleEventId : undefined
     saveAppt.mutate({
       id,
       date: form.date,
@@ -286,6 +299,7 @@ export function AppointmentsPage() {
       time: form.time,
       note: form.note.trim(),
       reminderMinutes: form.reminderMinutes,
+      ...(existingGoogleEventId ? { googleEventId: existingGoogleEventId } : {}),
     })
     setShowForm(false)
     setEditId(null)
