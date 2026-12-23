@@ -13,6 +13,13 @@ export function todayStr(): string {
   return toDateStr(d.getFullYear(), d.getMonth() + 1, d.getDate())
 }
 
+/** Le jour situé `days` jours après cette date (avant, si négatif). */
+export function shiftDate(date: string, days: number): string {
+  const { year, month, day } = parseDateStr(date)
+  const d = new Date(year, month - 1, day + days)
+  return toDateStr(d.getFullYear(), d.getMonth() + 1, d.getDate())
+}
+
 export function toMonthKey(year: number, month: number): string {
   return `${year}-${month.toString().padStart(2, '0')}`
 }

@@ -6,6 +6,7 @@ import { Timer, ChevronLeft, ChevronRight, Sun, Moon, Clock, Calendar, Coffee, S
 import { PageHeader } from '@/components/layout/PageHeader'
 import { useSwipe } from '@/hooks/useSwipe'
 import { MonthCalendar } from '@/components/home/MonthCalendar'
+import { ConflictBanner } from '@/components/home/ConflictBanner'
 import { useUIStore } from '@/store/uiStore'
 import { useSalaryEngine } from '@/hooks/useSalaryEngine'
 import { useCounterBalance } from '@/hooks/useCounterBalance'
@@ -349,6 +350,7 @@ export function HomePage() {
             </div>
           }
         />
+        <ConflictBanner />
         <div style={{ flex: 1, minHeight: 0, overflow: 'hidden', position: 'relative' }}>
           <AnimatePresence mode="popLayout" initial={false} custom={swipe.direction}>
             <motion.div
@@ -421,6 +423,8 @@ export function HomePage() {
       </header>
 
       <div style={{ padding: '0 1.25rem', maxWidth: 1200, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+
+        <ConflictBanner />
 
         {/* ── Hero dynamique ── */}
         {(() => {
@@ -551,7 +555,7 @@ export function HomePage() {
         </motion.div>
 
         {/* ── Calendrier + colonne droite ── */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 280px', gap: '0.875rem', alignItems: 'start' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 280px', gap: '0.875rem', alignItems: 'start' }}>
 
           {/* Calendrier */}
           <motion.div custom={2} variants={fadeUp} initial="hidden" animate="visible">

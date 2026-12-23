@@ -106,7 +106,7 @@ export function MonthCalendar({ year, month, stretch = false }: MonthCalendarPro
           ...(stretch ? { flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 } : {}),
         }}>
           {/* En-têtes jours (colonne S + 7 jours) */}
-          <div style={{ display: 'grid', gridTemplateColumns: `${isMobile ? '18px' : '24px'} repeat(7, 1fr)`, marginBottom: isMobile ? '3px' : '6px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: `${isMobile ? '18px' : '24px'} repeat(7, minmax(0, 1fr))`, marginBottom: isMobile ? '3px' : '6px' }}>
             {/* Cellule vide au-dessus de la colonne semaine */}
             <div />
             {DAYS_HEADER.map((d, i) => (
@@ -128,7 +128,7 @@ export function MonthCalendar({ year, month, stretch = false }: MonthCalendarPro
           {/* Grille avec numéros de semaine */}
           <div style={{
             display: 'grid',
-            gridTemplateColumns: `${isMobile ? '18px' : '24px'} repeat(7, 1fr)`,
+            gridTemplateColumns: `${isMobile ? '18px' : '24px'} repeat(7, minmax(0, 1fr))`,
             gap: isMobile ? '2px' : '4px',
             ...(stretch ? { flex: 1, gridAutoRows: '1fr', minHeight: 0 } : {}),
           }}>
@@ -309,7 +309,7 @@ export function MonthCalendar({ year, month, stretch = false }: MonthCalendarPro
                           whiteSpace: 'nowrap',
                           textOverflow: 'ellipsis',
                         }}>
-                          {isMobile ? appt.time : `${appt.time} ${appt.title}`}
+                          {isMobile ? appt.time || appt.title : `${appt.time} ${appt.title}`}
                         </div>
                       )
                     })}

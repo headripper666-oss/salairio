@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SlotCheck } from '@/components/agenda/SlotCheck'
 import { useSettings } from '@/hooks/useSettings'
 import { DEFAULT_TRAVEL, busyRange, durationBetween, endTime, formatDuration } from '@/engine/appointments'
 import type { Appointment } from '@/types/firestore'
@@ -78,6 +79,7 @@ export function AppointmentForm({ initial, onSave, onCancel, autoFocus }: Appoin
           <input type="time" value={time} onChange={e => setTime(e.target.value)} />
         </label>
       </div>
+      {date && time && <SlotCheck id={initial.id && `rdv-${initial.id}`} date={date} time={time} duration={duration} travel={travel ?? DEFAULT_TRAVEL} onPick={setTime} />}
 
       <div className="appt-field" role="group" aria-label="Durée prévue">
         <span className="settings-label">Durée prévue</span>

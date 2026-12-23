@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildItems, findConflicts, freeSlots, formatRange, readSports } from './agenda'
+import { buildItems, clashesWith, draftItem, findConflicts, freeSlots, formatRange, nearestFree, readSports } from './agenda'
 import { DEFAULT_SETTINGS } from './constants'
 
 const shifts = DEFAULT_SETTINGS.shifts
@@ -126,5 +126,39 @@ describe('séances de sport', () => {
     expect(readSports(undefined)).toEqual([])
     expect(readSports({ '2026-12-24': { time: '10:00' }, '2026-12-25': { title: '', time: '', durationMinutes: 45 } }))
       .toEqual([{ date: '2026-12-25', title: '', time: '', durationMinutes: 45 }])
+  })
+})
+
+describe('pendant la saisie', () => {
+  const matin = [day('2026-12-24', 'matin')]
+  const essai = (time: string, duration?: number, travel?: number) => draftItem({ date: '2026-12-24', time, duration, travel })!
+  const libre = (brouillon: ReturnType<typeof essai>, autres: ReturnType<typeof items>, now?: { date: string; time: string }) =>
+    nearestFree(brouillon, autres, now).map(m => formatRange(m, m).slice(0, 5))
+
+  it('nomme ce qui gêne, et distingue le trajet seul', () => {
+    const autres = items(matin, [appt('kiné', '2026-12-24', '16:00', 30, 0)])
+    expect(clashesWith(essai('13:30', 30, 0), autres).map(c => [c.item.title, c.travelOnly])).toEqual([['Travail, matin', false]])
+    expect(clashesWith(essai('14:15', 30, 45), autres).map(c => [c.item.title, c.travelOnly])).toEqual([['Travail, matin', true]])
+    expect(clashesWith(essai('14:45', 30, 45), autres)).toEqual([])
+  })
+
+  it('propose les heures les plus proches avant et après, trajets compris', () => {
+    const autres = items([], [appt('dentiste', '2026-12-24', '14:00', 60)])
+    expect(libre(essai('14:15', 30, 45), autres)).toEqual(['12:45', '15:45'])
+    expect(libre(essai('14:15', 30, 0), autres)).toEqual(['12:45', '15:45'])
+    // l'heure proposée ne gêne vraiment plus rien
+    for (const m of nearestFree(essai('14:15', 30, 45), autres)) expect(clashesWith(essai(formatRange(m, m).slice(0, 5), 30, 45), autres)).toEqual([])
+  })
+
+  it('ne propose rien avant 7 h, après 22 h, ni dans le passé', () => {
+    const autres = items(matin, [])
+    expect(libre(essai('10:00', 60, 30), autres)).toEqual(['14:30'])
+    expect(libre(essai('10:00', 60, 30), autres, { date: '2026-12-24', time: '17:02' })).toEqual(['17:05'])
+    expect(libre(essai('10:00', 60, 30), autres, { date: '2026-12-24', time: '21:30' })).toEqual([])
+    expect(libre(essai('10:00', 480, 30), autres)).toEqual([])
+  })
+
+  it('sans heure, il n’y a rien à vérifier', () => {
+    expect(draftItem({ date: '2026-12-24', time: '' })).toBeNull()
   })
 })

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { addDays, format, parseISO, startOfWeek } from 'date-fns'
+import { format, parseISO, startOfWeek } from 'date-fns'
+import { useLocation } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { DayDrawer } from '@/components/day/DayDrawer'
@@ -9,22 +10,15 @@ import { ConflictList } from '@/components/agenda/ConflictList'
 import { DayPlan } from '@/components/agenda/DayPlan'
 import { SportForm } from '@/components/agenda/SportForm'
 import { WeekGrid } from '@/components/agenda/WeekGrid'
-import { useAcceptedConflicts, useCalendarRange, useSaveSportTime, useSports } from '@/hooks/useAgenda'
+import { useAgendaItems, useConflicts, useSaveSportTime, useSports } from '@/hooks/useAgenda'
 import { useAllAppointments, useDeleteAppointment, useSaveAppointment } from '@/hooks/useAppointments'
 import { useHolidayOverrides } from '@/hooks/useHolidayOverrides'
-import { useSettings } from '@/hooks/useSettings'
 import { useSwipe } from '@/hooks/useSwipe'
-import { DEFAULT_SETTINGS } from '@/engine/constants'
 import { getPublicHolidaySet } from '@/engine/calendar'
-import { buildItems, dayStart, findConflicts, formatDay, freeSlots, type AgendaItem } from '@/engine/agenda'
+import { formatDay, freeSlots, type AgendaItem } from '@/engine/agenda'
 import { STATUS_STYLES } from '@/utils/colorUtils'
-import { parseDateStr, todayStr } from '@/utils/dateUtils'
+import { parseDateStr, shiftDate, todayStr } from '@/utils/dateUtils'
 import type { Appointment, SportSession } from '@/types/firestore'
-
-/** Jusqu'où l'on cherche des conflits. */
-const HORIZON = 60
-
-const plus = (date: string, n: number) => format(addDays(parseISO(date), n), 'yyyy-MM-dd')
 
 function useIsWide() {
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1024px)').matches)
@@ -44,6 +38,7 @@ export function AgendaPage() {
   const today = todayStr()
   const clock = format(new Date(), 'HH:mm')
   const wide = useIsWide()
+  const fromBanner = !!useLocation().state?.conflicts
   const [selected, setSelected] = useState(today)
   const [form, setForm] = useState<(Partial<Appointment> & { date: string }) | null>(null)
   const [sport, setSport] = useState<SportSession | null>(null)
@@ -51,38 +46,20 @@ export function AgendaPage() {
   const closeDrawer = useCallback(() => setDrawerDate(null), [])
 
   const monday = format(startOfWeek(parseISO(selected), { weekStartsOn: 1 }), 'yyyy-MM-dd')
-  const week = useMemo(() => Array.from({ length: 7 }, (_, i) => plus(monday, i)), [monday])
+  const week = useMemo(() => Array.from({ length: 7 }, (_, i) => shiftDate(monday, i)), [monday])
 
-  const { settings, isError: settingsFailed } = useSettings()
-  const shifts = settings?.shifts ?? DEFAULT_SETTINGS.shifts
-  const { data: appointments, isSuccess: apptsReady, isError: apptsFailed } = useAllAppointments()
-  const { data: weekDays, isError: weekFailed } = useCalendarRange(week[0], week[6])
-  const { data: nextDays, isSuccess: daysReady } = useCalendarRange(today, plus(today, HORIZON))
-  const { data: sports, isError: sportsFailed } = useSports()
+  const { data: appointments } = useAllAppointments()
+  const { data: sports } = useSports()
+  const { items: weekItems, days: weekDays, ready, failed, sportsFailed } = useAgendaItems(week[0], week[6])
+  const { open, accepted, ready: conflictsReady, setAccepted } = useConflicts()
   const saveSportTime = useSaveSportTime()
   const { year, month } = parseDateStr(selected)
   const { overrides } = useHolidayOverrides(year)
 
   const saveAppt = useSaveAppointment()
   const deleteAppt = useDeleteAppointment()
-  const { accepted, setAccepted } = useAcceptedConflicts()
 
-  const weekItems = useMemo(
-    () => buildItems(weekDays ?? [], (appointments ?? []).filter(a => a.date >= week[0] && a.date <= week[6]), shifts, (sports ?? []).filter(s => s.date >= week[0] && s.date <= week[6])),
-    [weekDays, appointments, week, shifts, sports],
-  )
-  const conflicts = useMemo(() => {
-    const until = plus(today, HORIZON)
-    const now = dayStart(today) + Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3))
-    return findConflicts(buildItems(nextDays ?? [], (appointments ?? []).filter(a => a.date >= today && a.date <= until), shifts, (sports ?? []).filter(s => s.date >= today && s.date <= until)))
-      .filter(c => Math.max(c.a.end, c.b.end) > now)
-  }, [nextDays, appointments, shifts, sports, today, clock])
-  const open = conflicts.filter(c => !accepted.includes(c.key))
   const conflicting = new Set(open.flatMap(c => [c.a.id, c.b.id]))
-
-  // Tant que tout n'est pas lu, ne rien annoncer de libre
-  const ready = apptsReady && !!weekDays && !!settings && (!!sports || sportsFailed)
-  const failed = apptsFailed || weekFailed || settingsFailed
 
   const dayItems = weekItems.filter(i => i.date === selected)
   const selectedDay = weekDays?.find(d => d.date === selected)
@@ -111,14 +88,14 @@ export function AgendaPage() {
     else { select(item.date); setDrawerDate(item.date) }
   }
 
-  const swipe = useSwipe(() => select(plus(selected, 1)), () => select(plus(selected, -1)))
+  const swipe = useSwipe(() => select(shiftDate(selected, 1)), () => select(shiftDate(selected, -1)))
 
-  const conflictList = ready && daysReady && (
+  const conflictList = conflictsReady && (
     <ConflictList
       key={String(wide)}
       conflicts={open}
-      accepted={conflicts.filter(c => accepted.includes(c.key))}
-      defaultOpen={wide}
+      accepted={accepted}
+      defaultOpen={wide || fromBanner}
       onSelect={selectItem}
       onDuration={(appt, durationMinutes) => saveAppt.mutate({ ...appt, durationMinutes })}
       onAccept={setAccepted}
@@ -148,6 +125,7 @@ export function AgendaPage() {
         <h2>{formatDay(selected)}</h2>
         <button type="button" className="btn-ghost" onClick={() => setForm({ date: selected })}><Plus size={16} /> Rendez-vous</button>
       </div>
+      {/* Tant que tout n'est pas lu, ne rien annoncer de libre */}
       {!ready ? (
         <p className="agenda-quiet" role="status">{failed ? 'Agenda illisible pour le moment. Vérifie la connexion, puis rouvre cette page.' : 'Chargement…'}</p>
       ) : <DayPlan
@@ -192,8 +170,8 @@ export function AgendaPage() {
   const weekNav = (
     <div className="agenda-nav">
       {selected !== today && <button type="button" className="btn-ghost" onClick={() => select(today)}>Aujourd'hui</button>}
-      <button type="button" className="btn-icon" aria-label="Semaine précédente" onClick={() => select(plus(selected, -7))}><ChevronLeft size={18} /></button>
-      <button type="button" className="btn-icon" aria-label="Semaine suivante" onClick={() => select(plus(selected, 7))}><ChevronRight size={18} /></button>
+      <button type="button" className="btn-icon" aria-label="Semaine précédente" onClick={() => select(shiftDate(selected, -7))}><ChevronLeft size={18} /></button>
+      <button type="button" className="btn-icon" aria-label="Semaine suivante" onClick={() => select(shiftDate(selected, 7))}><ChevronRight size={18} /></button>
     </div>
   )
 

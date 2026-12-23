@@ -1478,6 +1478,25 @@ input, button, select, textarea { font-family: inherit; }
 .conflict-actions .btn-ghost { border-color: var(--border-strong); }
 .conflict-accepted { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.75rem; margin: 0.25rem 0 0; }
 
+/* Accueil : conflits à régler */
+.conflict-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  min-height: 52px; padding: 0.5rem 0.875rem;
+  border: 1px solid rgba(200, 112, 103, 0.35); border-radius: 14px; background: var(--negative-muted);
+  color: var(--conflict); font-size: 0.88rem; text-decoration: none;
+}
+.conflict-banner strong { font-weight: 600; }
+.conflict-banner small { display: block; font-size: 0.78rem; color: var(--ink-2); }
+.conflict-banner:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+@media (max-width: 899px) { .conflict-banner { margin: 0.5rem 0.875rem 0; } }
+
+/* Vérification de l'heure pendant la saisie */
+.slot-check { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.6rem 0.75rem; border-radius: 10px; background: var(--negative-muted); font-size: 0.82rem; line-height: 1.4; color: var(--ink); }
+.slot-check:empty { display: none; }
+.slot-check p { margin: 0; overflow-wrap: anywhere; }
+.slot-check strong { font-weight: 600; }
+.slot-check .appt-chips { align-items: center; }
+
 /* Semaine à l'échelle (ordinateur) */
 .agenda-week .week-strip { margin: 0 0 0.75rem 2.6rem; gap: 0; }
 .week-grid { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-left: 2.6rem; background: repeating-linear-gradient(to bottom, var(--rule) 0 1px, transparent 1px var(--hour)); }

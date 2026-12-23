@@ -1,10 +1,20 @@
+import { useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { format } from 'date-fns'
 import { useAuthStore } from '@/store/authStore'
+import { useAllAppointments } from '@/hooks/useAppointments'
 import { useSettings } from '@/hooks/useSettings'
+import { DEFAULT_SETTINGS } from '@/engine/constants'
+import { buildItems, dayStart, findConflicts } from '@/engine/agenda'
+import { toMinutes } from '@/engine/appointments'
+import { shiftDate, todayStr } from '@/utils/dateUtils'
 import { getCalendarDaysBetween } from '@/services/firestore/calendarDays'
 import { setConflictAccepted } from '@/services/firestore/settings'
 import { getSports, setSportTime } from '@/services/firestore/sports'
 import type { SportSession, UserSettings } from '@/types/firestore'
+
+/** Jusqu'où l'on cherche des conflits, en jours. */
+const HORIZON = 60
 
 /** Les jours saisis entre deux dates comprises. */
 export function useCalendarRange(from: string, to: string) {
@@ -66,4 +76,40 @@ export function useAcceptedConflicts() {
   })
 
   return { accepted, setAccepted: (key: string, value: boolean) => mutate({ key, value }) }
+}
+
+/** Tout ce qui a une heure entre deux dates comprises. `ready` : tout est lu, on peut dire ce qui est libre. */
+export function useAgendaItems(from: string, to: string) {
+  const { settings, isError: settingsFailed } = useSettings()
+  const { data: appointments, isError: apptsFailed } = useAllAppointments()
+  const { data: days, isError: daysFailed } = useCalendarRange(from, to)
+  const { data: sports, isError: sportsFailed } = useSports()
+  const shifts = settings?.shifts ?? DEFAULT_SETTINGS.shifts
+
+  const items = useMemo(() => {
+    const within = <T extends { date: string }>(list?: T[]) => (list ?? []).filter(x => x.date >= from && x.date <= to)
+    return buildItems(days ?? [], within(appointments), shifts, within(sports))
+  }, [days, appointments, shifts, sports, from, to])
+
+  return {
+    items, days,
+    ready: !!settings && !!appointments && !!days && (!!sports || sportsFailed),
+    failed: settingsFailed || apptsFailed || daysFailed,
+    sportsFailed,
+  }
+}
+
+/** Conflits à venir : ceux à régler, et ceux marqués « C'est voulu ». */
+export function useConflicts() {
+  const today = todayStr()
+  const { items, ready } = useAgendaItems(today, shiftDate(today, HORIZON))
+  const { accepted, setAccepted } = useAcceptedConflicts()
+  const now = dayStart(today) + (toMinutes(format(new Date(), 'HH:mm')) ?? 0)
+  const conflicts = useMemo(() => findConflicts(items), [items]).filter(c => Math.max(c.a.end, c.b.end) > now)
+
+  return {
+    open: conflicts.filter(c => !accepted.includes(c.key)),
+    accepted: conflicts.filter(c => accepted.includes(c.key)),
+    ready, setAccepted,
+  }
 }

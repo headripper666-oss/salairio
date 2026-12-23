@@ -29,10 +29,17 @@ const EXTRA_DAY = { startTime: '08:00', endTime: '18:00' }
 const FREE_FROM = 7 * 60
 const FREE_TO = 22 * 60
 const FREE_MIN = 30
+const STEP = 5
 
 export function dayStart(date: string): number {
   const [y, m, d] = date.split('-').map(Number)
   return (Date.UTC(y, m - 1, d) / 86_400_000) * DAY
+}
+
+/** Première heure où l'on peut encore prévoir quelque chose. */
+function dayFrom(date: string, now?: { date: string; time: string }): number {
+  const from = now?.date === date ? Math.ceil((toMinutes(now.time) ?? 0) / STEP) * STEP : 0
+  return dayStart(date) + Math.max(FREE_FROM, from)
 }
 
 export function formatRange(start: number, end: number): string {
@@ -95,11 +102,38 @@ export function findConflicts(items: AgendaItem[]): Conflict[] {
   return items.flatMap((a, i) => items.slice(i + 1).filter(b => clash(a, b)).map(b => ({ key: `${sign(a)}|${sign(b)}`, a, b })))
 }
 
+/** L'activité en cours de saisie, avant de l'enregistrer ; null sans heure valable. */
+export function draftItem({ id = '', date, time, duration = UNKNOWN_DURATION, travel = 0 }: { id?: string; date: string; time: string; duration?: number; travel?: number }): AgendaItem | null {
+  const at = toMinutes(time)
+  if (at === null) return null
+  const start = dayStart(date) + at
+  const end = start + duration
+  return { id, kind: 'rdv', date, title: '', start, end, busyStart: start - travel, busyEnd: end + travel }
+}
+
+/** Ce qui gêne cette activité ; `travelOnly` : seul le trajet déborde. */
+export function clashesWith(item: AgendaItem, others: AgendaItem[]): { item: AgendaItem; travelOnly: boolean }[] {
+  return others.filter(o => clash(item, o)).map(o => ({ item: o, travelOnly: !(item.start < o.end && o.start < item.end) }))
+}
+
+/** Heures les plus proches, avant et après, où l'activité tient ce jour-là avec ses trajets. */
+export function nearestFree(item: AgendaItem, others: AgendaItem[], now?: { date: string; time: string }): number[] {
+  const day = dayStart(item.date)
+  let before: number | undefined
+  for (let start = dayFrom(item.date, now); start + item.end - item.start <= day + FREE_TO; start += STEP) {
+    const shift = start - item.start
+    const moved = { ...item, start, end: item.end + shift, busyStart: item.busyStart + shift, busyEnd: item.busyEnd + shift }
+    if (others.some(o => clash(moved, o))) continue
+    if (start < item.start) before = start
+    else return before === undefined ? [start] : [before, start]
+  }
+  return before === undefined ? [] : [before]
+}
+
 /** Créneaux libres d'un jour, trajets retirés ; aujourd'hui, seulement ce qui reste. */
 export function freeSlots(date: string, items: AgendaItem[], now?: { date: string; time: string }): { start: number; end: number }[] {
   const day = dayStart(date)
-  let from = day + FREE_FROM
-  if (now?.date === date) from = Math.max(from, day + Math.ceil((toMinutes(now.time) ?? 0) / 5) * 5)
+  let from = dayFrom(date, now)
   const slots: { start: number; end: number }[] = []
   const add = (end: number) => { if (end - from >= FREE_MIN) slots.push({ start: from, end }) }
   for (const i of [...items].sort((a, b) => a.busyStart - b.busyStart)) {
