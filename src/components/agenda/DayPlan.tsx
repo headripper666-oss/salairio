@@ -41,11 +41,11 @@ export function DayPlan({ date, day, items, free, untimed, untimedSport, conflic
       {rows.map(({ item, slot }) => {
         if (slot) {
           // Après le travail ou le sport, laisser le temps du trajet si le créneau le permet
-          const needsTravel = items.some(i => i.kind !== 'rdv' && i.end === slot.start) && slot.start + DEFAULT_TRAVEL < slot.end
+          const needsTravel = items.some(i => i.kind !== 'rdv' && !i.flexible && i.end === slot.start) && slot.start + DEFAULT_TRAVEL < slot.end
           const time = slot.start - dayStart(date) + (needsTravel ? DEFAULT_TRAVEL : 0)
           return (
             <li key={`libre-${slot.start}`}>
-              <button type="button" className="plan-row plan-row--free" onClick={() => onAdd(toTime(time))} aria-label={`Libre ${formatRange(slot.start, slot.end)}, ajouter un rendez-vous`}>
+              <button type="button" className="plan-row plan-row--free" onClick={() => onAdd(toTime(time))} aria-label={`Libre ${formatRange(slot.start, slot.end)}, ajouter quelque chose`}>
                 <span className="agenda-time">{formatRange(slot.start, slot.end)}</span>
                 <span>Libre, {formatDuration(slot.end - slot.start)}</span>
                 <Plus size={16} aria-hidden="true" />
@@ -58,7 +58,7 @@ export function DayPlan({ date, day, items, free, untimed, untimedSport, conflic
           <li key={item!.id}>
             <button
               type="button"
-              className={`plan-row plan-row--${item!.kind}`}
+              className={`plan-row plan-row--${item!.kind}${item!.flexible ? ' plan-row--flexible' : ''}`}
               style={status && { background: STATUS_STYLES[status].bgCell, borderColor: STATUS_STYLES[status].borderColor }}
               onClick={() => onSelect(item!)}
             >
@@ -67,6 +67,8 @@ export function DayPlan({ date, day, items, free, untimed, untimedSport, conflic
                 {item!.title}
                 {appt && <small>Bloqué {formatRange(item!.busyStart, item!.busyEnd)}</small>}
                 {appt && appt.durationMinutes === undefined && <small>Durée inconnue, comptée 1 h</small>}
+                {item!.sport?.slot && <small>Séance à choisir dans MuscuFlow</small>}
+                {item!.chore && <small>{item!.flexible ? 'Placé par TaskFlow' : 'Bloqué'}</small>}
                 {conflicting.has(item!.id) && <small className="plan-conflict">En conflit</small>}
               </span>
             </button>

@@ -10,8 +10,8 @@ import { toMinutes } from '@/engine/appointments'
 import { shiftDate, todayStr } from '@/utils/dateUtils'
 import { getCalendarDaysBetween } from '@/services/firestore/calendarDays'
 import { setConflictAccepted } from '@/services/firestore/settings'
-import { getSports, setSportTime } from '@/services/firestore/sports'
-import type { SportSession, UserSettings } from '@/types/firestore'
+import { getChores, getSports, setChoreBlock, setSportSlot, setSportTime, type Activities } from '@/services/firestore/activities'
+import type { Chore, SportSession, UserSettings } from '@/types/firestore'
 
 /** Jusqu'où l'on cherche des conflits, en jours. */
 const HORIZON = 60
@@ -27,34 +27,62 @@ export function useCalendarRange(from: string, to: string) {
   })
 }
 
-/** Séances prévues dans MuscuFlow ; relues chaque minute tant que l'Agenda est à l'écran. */
-export function useSports() {
+/** Relu chaque minute tant que la page est à l'écran : l'autre app a pu changer quelque chose. */
+function useActivities<T>(key: string, read: (uid: string) => Promise<Activities<T>>) {
   const uid = useAuthStore(s => s.user?.uid) ?? null
   return useQuery({
-    queryKey: ['sports', uid],
-    queryFn: () => getSports(uid!),
+    queryKey: [key, uid],
+    queryFn: () => read(uid!),
     enabled: !!uid,
     staleTime: 30 * 1000,
     refetchInterval: 60 * 1000,
   })
 }
 
-/** Change l'heure d'une séance ; MuscuFlow la reprend en une minute environ. */
-export function useSaveSportTime() {
+/** Séances prévues dans MuscuFlow. */
+export const useSports = () => useActivities('sports', getSports)
+/** Ménage placé par TaskFlow ou bloqué ici. */
+export const useChores = () => useActivities('chores', getChores)
+
+/** Enregistre un changement et le montre tout de suite ; l'autre app le reprend ensuite. */
+function useSaveActivity<T extends { date: string }, V extends { date: string }>(key: string, write: (uid: string, v: V) => Promise<void>, preview: (list: T[], v: V) => T[]) {
   const uid = useAuthStore(s => s.user?.uid) ?? null
   const queryClient = useQueryClient()
-  const key = ['sports', uid]
+  const queryKey = [key, uid]
 
   const { mutate } = useMutation({
-    mutationFn: ({ date, time }: { date: string; time: string }) => setSportTime(uid!, date, time),
-    onMutate: async ({ date, time }) => {
-      await queryClient.cancelQueries({ queryKey: key })
-      queryClient.setQueryData<SportSession[]>(key, old => old?.map(s => (s.date === date ? { ...s, time } : s)))
+    mutationFn: (v: V) => write(uid!, v),
+    onMutate: async v => {
+      await queryClient.cancelQueries({ queryKey })
+      queryClient.setQueryData<Activities<T>>(queryKey, old => old && { ...old, list: preview(old.list, v) })
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
   })
   return mutate
 }
+
+/** Heure d'une séance de MuscuFlow, qui la reprend en une minute environ. */
+export const useSaveSportTime = () => useSaveActivity<SportSession, { date: string; time: string }>(
+  'sports',
+  (uid, { date, time }) => setSportTime(uid, date, time),
+  (list, { date, time }) => list.map(s => (s.date === date ? { ...s, time } : s)),
+)
+
+type Slot = { date: string; slot: { time: string; durationMinutes: number } | null }
+
+/** Créneau de sport réservé ici ; null = retiré. */
+export const useSaveSportSlot = () => useSaveActivity<SportSession, Slot>(
+  'sports',
+  (uid, { date, slot }) => setSportSlot(uid, date, slot),
+  (list, { date, slot }) => [...list.filter(s => s.date !== date), ...(slot ? [{ date, title: '', ...slot, slot: true }] : [])],
+)
+
+/** Créneau de ménage bloqué ici ; null = rendu à TaskFlow. */
+export const useSaveChoreBlock = () => useSaveActivity<Chore, Slot>(
+  'chores',
+  (uid, { date, slot }) => setChoreBlock(uid, date, slot),
+  (list, { date, slot }) => [...list.filter(c => c.date !== date || (!slot && !c.blocked)), ...(slot ? [{ date, ...slot, tasks: 0, blocked: true }] : [])],
+)
 
 /** Conflits marqués « C'est voulu ». */
 export function useAcceptedConflicts() {
@@ -84,18 +112,20 @@ export function useAgendaItems(from: string, to: string) {
   const { data: appointments, isError: apptsFailed } = useAllAppointments()
   const { data: days, isError: daysFailed } = useCalendarRange(from, to)
   const { data: sports, isError: sportsFailed } = useSports()
+  const { data: chores, isError: choresFailed } = useChores()
   const shifts = settings?.shifts ?? DEFAULT_SETTINGS.shifts
 
   const items = useMemo(() => {
     const within = <T extends { date: string }>(list?: T[]) => (list ?? []).filter(x => x.date >= from && x.date <= to)
-    return buildItems(days ?? [], within(appointments), shifts, within(sports))
-  }, [days, appointments, shifts, sports, from, to])
+    return buildItems(days ?? [], within(appointments), shifts, within(sports?.list), within(chores?.list))
+  }, [days, appointments, shifts, sports, chores, from, to])
 
   return {
     items, days,
-    ready: !!settings && !!appointments && !!days && (!!sports || sportsFailed),
+    ready: !!settings && !!appointments && !!days && (!!sports || sportsFailed) && (!!chores || choresFailed),
     failed: settingsFailed || apptsFailed || daysFailed,
-    sportsFailed,
+    /** Apps reliées dont les activités n'ont pas pu être lues. */
+    unreadable: [...(sportsFailed ? ['sport'] : []), ...(choresFailed ? ['ménage'] : [])],
   }
 }
 

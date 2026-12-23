@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildItems, clashesWith, draftItem, findConflicts, freeSlots, formatRange, nearestFree, readSports } from './agenda'
+import { buildItems, clashesWith, draftItem, findConflicts, freeSlots, formatRange, nearestFree, readChores, readLink, readSports } from './agenda'
 import { DEFAULT_SETTINGS } from './constants'
 
 const shifts = DEFAULT_SETTINGS.shifts
@@ -160,5 +160,39 @@ describe('pendant la saisie', () => {
 
   it('sans heure, il n’y a rien à vérifier', () => {
     expect(draftItem({ date: '2026-12-24', time: '' })).toBeNull()
+  })
+})
+
+describe('sport réservé et ménage', () => {
+  const J = '2026-12-24'
+  const jours = { [J]: [{ time: '10:00', durationMinutes: 40, tasks: 2 }, { time: '17:30', durationMinutes: 20, tasks: 1 }] }
+  const avec = (menage: unknown, ...appts: never[]) => buildItems([], appts, shifts, [], readChores(jours, menage))
+
+  it('garde la marque d’un créneau réservé', () => {
+    expect(readSports({ [J]: { title: '', time: '18:00', durationMinutes: 45, slot: true } })).toEqual([{ date: J, title: '', time: '18:00', durationMinutes: 45, slot: true }])
+  })
+
+  it('le ménage placé par TaskFlow ne crée pas de conflit et n’empêche aucune heure', () => {
+    const l = avec({}, appt('kiné', J, '10:15', 30, 0))
+    expect(l.map(i => i.title)).toEqual(['Ménage, 2 tâches', 'kiné', 'Ménage, 1 tâche'])
+    expect(findConflicts(l)).toEqual([])
+    expect(clashesWith(draftItem({ date: J, time: '10:00', duration: 30 })!, avec({}))).toEqual([])
+  })
+
+  it('un créneau bloqué remplace celui de TaskFlow ce jour-là, et compte', () => {
+    const l = avec({ [J]: { time: '09:00', durationMinutes: 90 } }, appt('kiné', J, '10:15', 30, 0))
+    expect(l.map(i => [i.title, formatRange(i.start, i.end)])).toEqual([['Ménage, 3 tâches', '09:00 – 10:30'], ['kiné', '10:15 – 10:45']])
+    expect(findConflicts(l)).toHaveLength(1)
+  })
+
+  it('ignore ce qui est illisible', () => {
+    expect(readChores(undefined, undefined)).toEqual([])
+    expect(readChores({ [J]: 'x', '2026-12-25': [{ time: 'midi', durationMinutes: 10 }, null] }, { [J]: { time: '10:00' }, '2026-12-26': null })).toEqual([])
+  })
+
+  it('n’ouvre que des adresses web ou d’application', () => {
+    expect(readLink('http://192.168.1.10/')).toBe('http://192.168.1.10/')
+    expect(readLink('intent://x#Intent;end')).toBe('intent://x#Intent;end')
+    for (const v of ['javascript:alert(1)', 'data:text/html,x', '', undefined, 3]) expect(readLink(v)).toBeNull()
   })
 })

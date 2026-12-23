@@ -1448,6 +1448,8 @@ input, button, select, textarea { font-family: inherit; }
 .plan-row small { display: block; margin-top: 2px; font-size: 0.76rem; color: var(--ink-2); }
 .plan-row--rdv { border-color: rgba(214, 138, 60, 0.4); background: var(--brand-muted); }
 .plan-row--sport { border-color: rgba(107, 138, 90, 0.4); background: var(--positive-muted); }
+.plan-row--menage { border-color: var(--border-strong); background: color-mix(in oklab, var(--ink) 7%, var(--paper-2)); }
+.plan-row--flexible { border-style: dashed; background: none; }
 .plan-row--day { border-color: transparent; }
 .plan-row--free { border-color: transparent; color: var(--ink-2); }
 .plan-row--free .agenda-time { font-weight: 400; }
@@ -1492,6 +1494,7 @@ input, button, select, textarea { font-family: inherit; }
 
 /* Vérification de l'heure pendant la saisie */
 .slot-check { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.6rem 0.75rem; border-radius: 10px; background: var(--negative-muted); font-size: 0.82rem; line-height: 1.4; color: var(--ink); }
+.slot-check--info { background: none; padding: 0; color: var(--ink-2); }
 .slot-check:empty { display: none; }
 .slot-check p { margin: 0; overflow-wrap: anywhere; }
 .slot-check strong { font-weight: 600; }
@@ -1513,10 +1516,16 @@ input, button, select, textarea { font-family: inherit; }
 .week-block strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .week-block--rdv { left: 14%; border-color: rgba(214, 138, 60, 0.55); background: color-mix(in oklab, var(--amber) 28%, var(--paper-2)); }
 .week-block--sport { left: 14%; border-color: rgba(107, 138, 90, 0.55); background: color-mix(in oklab, var(--moss) 30%, var(--paper-2)); }
+.week-block--menage { left: 14%; border-color: var(--ink-4); background: color-mix(in oklab, var(--ink) 12%, var(--paper-2)); }
+.week-block--flexible { border-style: dashed; background: var(--paper-2); }
 .week-block--conflict { border-color: var(--conflict); }
 .week-block--short { padding-block: 1px; }
 .week-block--short span { display: none; }
 
 :is(.agenda, .conflicts) button:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
 
-.appt-form-title.sport-title { margin-bottom: 0.25rem; }
+.appt-form-title.activity-title { margin-bottom: 0.25rem; }
+.kind-switch { margin-bottom: 0.875rem; }
+.kind-switch button { flex: 1 1 auto; padding-inline: 0.5rem; white-space: nowrap; }
+.activity-app { display: flex; flex-direction: column; gap: 0.35rem; padding-top: 0.875rem; border-top: 1px solid var(--rule); font-size: 0.78rem; color: var(--ink-2); }
+.activity-app a { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 42px; text-decoration: none; }

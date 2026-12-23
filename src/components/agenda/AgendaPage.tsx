@@ -8,17 +8,17 @@ import { AppointmentForm, type AppointmentValues } from '@/components/appointmen
 import { DeleteAppointmentButton } from '@/components/appointments/DeleteAppointmentButton'
 import { ConflictList } from '@/components/agenda/ConflictList'
 import { DayPlan } from '@/components/agenda/DayPlan'
-import { SportForm } from '@/components/agenda/SportForm'
+import { ActivityForm } from '@/components/agenda/ActivityForm'
 import { WeekGrid } from '@/components/agenda/WeekGrid'
-import { useAgendaItems, useConflicts, useSaveSportTime, useSports } from '@/hooks/useAgenda'
+import { useAgendaItems, useChores, useConflicts, useSaveChoreBlock, useSaveSportSlot, useSaveSportTime, useSports } from '@/hooks/useAgenda'
 import { useAllAppointments, useDeleteAppointment, useSaveAppointment } from '@/hooks/useAppointments'
 import { useHolidayOverrides } from '@/hooks/useHolidayOverrides'
 import { useSwipe } from '@/hooks/useSwipe'
 import { getPublicHolidaySet } from '@/engine/calendar'
-import { formatDay, freeSlots, type AgendaItem } from '@/engine/agenda'
+import { formatDay, freeSlots, sportTitle, type AgendaItem } from '@/engine/agenda'
 import { STATUS_STYLES } from '@/utils/colorUtils'
 import { parseDateStr, shiftDate, todayStr } from '@/utils/dateUtils'
-import type { Appointment, SportSession } from '@/types/firestore'
+import type { Appointment } from '@/types/firestore'
 
 function useIsWide() {
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 1024px)').matches)
@@ -34,6 +34,11 @@ function useIsWide() {
 // Sur téléphone, le formulaire s'ouvre sous la liste des conflits : l'amener à l'écran
 const showForm = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' })
 
+/** Sport ou ménage en cours de saisie, pour le jour affiché. */
+interface Activity { kind: 'sport' | 'menage'; time: string; duration?: number }
+
+const KINDS = { rdv: 'Rendez-vous', sport: 'Sport', menage: 'Ménage' }
+
 export function AgendaPage() {
   const today = todayStr()
   const clock = format(new Date(), 'HH:mm')
@@ -41,7 +46,7 @@ export function AgendaPage() {
   const fromBanner = !!useLocation().state?.conflicts
   const [selected, setSelected] = useState(today)
   const [form, setForm] = useState<(Partial<Appointment> & { date: string }) | null>(null)
-  const [sport, setSport] = useState<SportSession | null>(null)
+  const [activity, setActivity] = useState<Activity | null>(null)
   const [drawerDate, setDrawerDate] = useState<string | null>(null)
   const closeDrawer = useCallback(() => setDrawerDate(null), [])
 
@@ -50,9 +55,12 @@ export function AgendaPage() {
 
   const { data: appointments } = useAllAppointments()
   const { data: sports } = useSports()
-  const { items: weekItems, days: weekDays, ready, failed, sportsFailed } = useAgendaItems(week[0], week[6])
+  const { items: weekItems, days: weekDays, ready, failed, unreadable } = useAgendaItems(week[0], week[6])
   const { open, accepted, ready: conflictsReady, setAccepted } = useConflicts()
+  const { data: chores } = useChores()
   const saveSportTime = useSaveSportTime()
+  const saveSportSlot = useSaveSportSlot()
+  const saveChoreBlock = useSaveChoreBlock()
   const { year, month } = parseDateStr(selected)
   const { overrides } = useHolidayOverrides(year)
 
@@ -67,15 +75,16 @@ export function AgendaPage() {
   function select(date: string) {
     setSelected(date)
     setForm(null)
-    setSport(null)
+    setActivity(null)
   }
   function edit(appt: Appointment) {
     select(appt.date)
     setForm(appt)
   }
-  function editSport(s: SportSession) {
-    select(s.date)
-    setSport(s)
+  function openActivity(kind: Activity['kind'], date: string, time = '', duration?: number) {
+    setSelected(date)
+    setForm(null)
+    setActivity({ kind, time, duration })
   }
   // `form` garde ce que le formulaire ne montre pas (lien Google Agenda)
   function handleSave(values: AppointmentValues) {
@@ -84,7 +93,8 @@ export function AgendaPage() {
   }
   function selectItem(item: AgendaItem) {
     if (item.appt) edit(item.appt)
-    else if (item.sport) editSport(item.sport)
+    else if (item.sport) openActivity('sport', item.date)
+    else if (item.chore) openActivity('menage', item.date, item.chore.time, item.chore.durationMinutes)
     else { select(item.date); setDrawerDate(item.date) }
   }
 
@@ -102,14 +112,81 @@ export function AgendaPage() {
     />
   )
 
-  const dayPanel = sport ? (
-    <div className="card agenda-form" key={sport.date} ref={showForm}>
-      <SportForm
-        session={sport}
-        free={freeSlots(sport.date, weekItems.filter(i => i.sport?.date !== sport.date), { date: today, time: clock })}
-        onSave={time => { saveSportTime({ date: sport.date, time }); setSport(null) }}
-        onCancel={() => setSport(null)}
+  // Ce que l'on peut ajouter ce jour-là, selon les apps reliées
+  const kinds = (['rdv', 'sport', 'menage'] as const).filter(k => k === 'rdv' || (selected >= today && (k === 'sport' ? sports?.link : chores?.link)))
+  const kindSwitch = (current: keyof typeof KINDS, time = '') => kinds.length > 1 && (
+    <div className="appt-chips kind-switch" role="group" aria-label="Que veux-tu ajouter ?">
+      {kinds.map(k => (
+        <button key={k} type="button" aria-pressed={k === current} onClick={() => {
+          const at = time || form?.time
+          select(selected)
+          if (k === 'rdv') setForm({ date: selected, time: at })
+          else openActivity(k, selected, at)
+        }}>{KINDS[k]}</button>
+      ))}
+    </div>
+  )
+
+  function activityForm({ kind, time, duration }: Activity) {
+    const close = () => setActivity(null)
+    const common = {
+      date: selected,
+      free: freeSlots(selected, weekItems.filter(i => !i.flexible && !(i.kind === kind && i.date === selected)), { date: today, time: clock }),
+      onCancel: close,
+    }
+    if (kind === 'sport') {
+      const session = sports?.list.find(s => s.date === selected)
+      const chosen = session && !session.slot
+      return (
+        <ActivityForm
+          {...common}
+          id={`sport-${selected}`}
+          title={session ? sportTitle(session) : 'Sport'}
+          hint={chosen ? 'La séance elle-même se change dans MuscuFlow.'
+            : session ? 'Créneau réservé. La séance se choisit dans MuscuFlow.'
+            : 'Réserve le créneau ici, puis choisis la séance dans MuscuFlow.'}
+          time={session ? session.time : time}
+          duration={session?.durationMinutes ?? 45}
+          fixedDuration={chosen}
+          saveLabel={session ? 'Enregistrer' : 'Réserver'}
+          canKeep={!session}
+          app={sports?.link ? { name: 'MuscuFlow', href: sports.link, note: 'Sur le Wi-Fi de la maison ou avec WireGuard.' } : undefined}
+          other={chosen ? (session.time ? { label: 'Laisser cette séance sans heure', onClick: () => { saveSportTime({ date: selected, time: '' }); close() } } : undefined)
+            : session && { label: 'Retirer ce créneau', onClick: () => { saveSportSlot({ date: selected, slot: null }); close() } }}
+          onSave={(at, durationMinutes) => {
+            if (chosen) saveSportTime({ date: selected, time: at })
+            else saveSportSlot({ date: selected, slot: { time: at, durationMinutes } })
+            close()
+          }}
+        />
+      )
+    }
+    const block = chores?.list.find(c => c.date === selected && c.blocked)
+    const placed = !block && duration !== undefined
+    return (
+      <ActivityForm
+        {...common}
+        id={`menage-${selected}`}
+        title="Ménage"
+        hint={block ? 'Créneau bloqué : TaskFlow y range ses tâches.'
+          : placed ? 'Placé par TaskFlow, qui le déplace tout seul si besoin. Bloque-le pour garder cette heure.'
+          : 'TaskFlow rangera ses tâches dans ce créneau, à la place de ses heures habituelles.'}
+        time={block?.time ?? time}
+        duration={block?.durationMinutes ?? duration ?? 60}
+        saveLabel={block ? 'Enregistrer' : 'Bloquer'}
+        canKeep={!block}
+        app={chores?.link && /Android/.test(navigator.userAgent) ? { name: 'TaskFlow', href: chores.link } : undefined}
+        other={block && { label: 'Ne plus bloquer ce créneau', onClick: () => { saveChoreBlock({ date: selected, slot: null }); close() } }}
+        onSave={(at, durationMinutes) => { saveChoreBlock({ date: selected, slot: { time: at, durationMinutes } }); close() }}
       />
+    )
+  }
+  const existing = activity && (activity.kind === 'sport' ? sports?.list.some(s => s.date === selected) : activity.duration !== undefined || chores?.list.some(c => c.date === selected && c.blocked))
+
+  const dayPanel = activity ? (
+    <div className="card agenda-form" key={`${activity.kind}-${selected}`} ref={showForm}>
+      {!existing && kindSwitch(activity.kind, activity.time)}
+      {activityForm(activity)}
     </div>
   ) : form ? (
     <div className="card agenda-form" key={form.id ?? 'nouveau'} ref={showForm}>
@@ -117,13 +194,14 @@ export function AgendaPage() {
         <h2 className="appt-form-title">{form.id ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous'}</h2>
         {form.id && <DeleteAppointmentButton title={form.title ?? ''} onDelete={() => { deleteAppt.mutate(form.id!); setForm(null) }} />}
       </div>
+      {!form.id && kindSwitch('rdv')}
       <AppointmentForm initial={form} onSave={handleSave} onCancel={() => setForm(null)} autoFocus={!form.id} />
     </div>
   ) : (
     <section aria-label={formatDay(selected)} onTouchStart={swipe.onTouchStart} onTouchEnd={swipe.onTouchEnd}>
       <div className="agenda-day-head">
         <h2>{formatDay(selected)}</h2>
-        <button type="button" className="btn-ghost" onClick={() => setForm({ date: selected })}><Plus size={16} /> Rendez-vous</button>
+        <button type="button" className="btn-ghost" onClick={() => setForm({ date: selected })}><Plus size={16} /> {kinds.length > 1 ? 'Ajouter' : 'Rendez-vous'}</button>
       </div>
       {/* Tant que tout n'est pas lu, ne rien annoncer de libre */}
       {!ready ? (
@@ -134,15 +212,15 @@ export function AgendaPage() {
         items={dayItems}
         free={selected < today ? [] : freeSlots(selected, weekItems, { date: today, time: clock })}
         untimed={(appointments ?? []).filter(a => a.date === selected && !a.time)}
-        untimedSport={(sports ?? []).find(s => s.date === selected && !s.time)}
+        untimedSport={sports?.list.find(s => s.date === selected && !s.time)}
         conflicting={conflicting}
         onSelect={selectItem}
         onEdit={edit}
-        onSport={editSport}
+        onSport={s => openActivity('sport', s.date)}
         onAdd={time => setForm({ date: selected, time })}
         onOpenDay={() => setDrawerDate(selected)}
       />}
-      {sportsFailed && <p className="agenda-quiet">Séances de sport illisibles pour le moment.</p>}
+      {unreadable.length > 0 && <p className="agenda-quiet">Illisible pour le moment : {unreadable.join(' et ')}.</p>}
     </section>
   )
 
@@ -159,6 +237,7 @@ export function AgendaPage() {
               {work?.status && <i style={{ background: STATUS_STYLES[work.status].dot }} />}
               {items.some(i => i.kind === 'rdv') && <i style={{ background: 'var(--amber)' }} />}
               {items.some(i => i.kind === 'sport') && <i style={{ background: 'var(--moss)' }} />}
+              {items.some(i => i.kind === 'menage') && <i style={{ background: 'var(--ink-3)' }} />}
               {items.some(i => conflicting.has(i.id)) && <i style={{ background: 'var(--rose)' }} />}
             </span>
           </button>
@@ -184,7 +263,8 @@ export function AgendaPage() {
             {weekStrip}
             <WeekGrid week={week} items={weekItems} conflicting={conflicting} selected={selected} onSelect={selectItem} />
           </div>
-          <div className="agenda-side">{conflictList}{dayPanel}</div>
+          {/* Une saisie passe devant la liste des conflits, sinon elle s'ouvre hors de l'écran */}
+          <div className="agenda-side">{activity || form ? <>{dayPanel}{conflictList}</> : <>{conflictList}{dayPanel}</>}</div>
         </div>
       ) : (
         <div className="agenda-narrow">{weekStrip}{conflictList}{dayPanel}</div>

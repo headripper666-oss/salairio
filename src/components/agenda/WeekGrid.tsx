@@ -39,7 +39,7 @@ export function WeekGrid({ week, items, conflicting, selected, onSelect }: WeekG
                 )}
                 <button
                   type="button"
-                  className={`week-block week-block--${i.kind}${conflicting.has(i.id) ? ' week-block--conflict' : ''}${height < 38 ? ' week-block--short' : ''}`}
+                  className={`week-block week-block--${i.kind}${i.flexible ? ' week-block--flexible' : ''}${conflicting.has(i.id) ? ' week-block--conflict' : ''}${height < 38 ? ' week-block--short' : ''}`}
                   style={{ top, height, ...(shifted && { left: '50%' }), ...(s && { background: s.bgCell, borderColor: s.borderColor }) }}
                   onClick={() => onSelect(i)}
                   title={`${i.title}, ${formatRange(i.start, i.end)}`}

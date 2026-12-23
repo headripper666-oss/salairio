@@ -244,7 +244,18 @@ export interface Appointment {
 // Salairio n'y change que l'heure.
 export interface SportSession {
   date: string
-  title: string            // nom du programme ; vide pour une séance composée
+  title: string            // nom du programme ; vide pour une séance composée ou un créneau réservé
   time: string             // HH:MM, vide = sans heure
   durationMinutes: number
+  slot?: boolean           // créneau réservé depuis Salairio, séance pas encore choisie dans MuscuFlow
+}
+
+// ─── Ménage ───────────────────────────────────────────────────────────────────
+// users/{uid}/integrations/taskflow : TaskFlow écrit `days` (ce qu'il a prévu) et `lien`, Salairio écrit `menage` (ce qui est bloqué).
+export interface Chore {
+  date: string
+  time: string             // HH:MM
+  durationMinutes: number
+  tasks: number            // tâches prévues à ce moment
+  blocked: boolean         // bloqué dans Salairio ; sinon TaskFlow le déplace tout seul
 }

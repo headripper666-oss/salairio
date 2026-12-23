@@ -1,6 +1,6 @@
 import { DAY, DEFAULT_TRAVEL, UNKNOWN_DURATION, toMinutes, toTime } from '@/engine/appointments'
 import { STATUS_STYLES } from '@/utils/colorUtils'
-import type { Appointment, CalendarDay, DayStatus, ShiftDefinition, SportSession } from '@/types/firestore'
+import type { Appointment, CalendarDay, Chore, DayStatus, ShiftDefinition, SportSession } from '@/types/firestore'
 
 /**
  * Une activité à heure fixe. Les heures sont des minutes depuis un jour de référence,
@@ -8,7 +8,7 @@ import type { Appointment, CalendarDay, DayStatus, ShiftDefinition, SportSession
  */
 export interface AgendaItem {
   id: string
-  kind: 'travail' | 'rdv' | 'sport'
+  kind: 'travail' | 'rdv' | 'sport' | 'menage'
   date: string
   title: string
   start: number
@@ -19,6 +19,9 @@ export interface AgendaItem {
   status?: DayStatus
   appt?: Appointment
   sport?: SportSession
+  chore?: Chore
+  /** Se déplace tout seul (ménage placé par TaskFlow) : ne gêne rien. */
+  flexible?: boolean
 }
 
 export interface Conflict { key: string; a: AgendaItem; b: AgendaItem }
@@ -54,15 +57,38 @@ export function formatDay(date: string): string {
 export function readSports(sessions: unknown): SportSession[] {
   return Object.entries((sessions ?? {}) as Record<string, Partial<SportSession>>).flatMap(([date, s]) =>
     typeof s?.title === 'string' && typeof s.time === 'string' && Number(s.durationMinutes) > 0
-      ? [{ date, title: s.title, time: s.time, durationMinutes: Number(s.durationMinutes) }] : [],
+      ? [{ date, title: s.title, time: s.time, durationMinutes: Number(s.durationMinutes), ...(s.slot === true && { slot: true }) }] : [],
   )
+}
+
+/** Ménage : un créneau bloqué dans Salairio remplace, ce jour-là, ce que TaskFlow avait placé. */
+export function readChores(days: unknown, blocks: unknown): Chore[] {
+  type Raw = { time?: unknown; durationMinutes?: unknown; tasks?: unknown }
+  const valid = (r?: Raw) => typeof r?.time === 'string' && toMinutes(r.time) !== null && Number(r.durationMinutes) > 0
+  const chore = (date: string, r: Raw, tasks: number, blocked: boolean): Chore => ({ date, time: String(r.time), durationMinutes: Number(r.durationMinutes), tasks, blocked })
+  const planned = Object.entries((days ?? {}) as Record<string, Raw[]>).filter(([, l]) => Array.isArray(l))
+  const tasksOf = (date: string) => planned.filter(([d]) => d === date).flatMap(([, l]) => l).reduce((n, r) => n + (Number(r.tasks) || 0), 0)
+  const blocked = Object.entries((blocks ?? {}) as Record<string, Raw>).filter(([, r]) => valid(r)).map(([date, r]) => chore(date, r, tasksOf(date), true))
+  return [
+    ...blocked,
+    ...planned.filter(([date]) => !blocked.some(b => b.date === date)).flatMap(([date, l]) => l.filter(valid).map(r => chore(date, r, Number(r.tasks) || 0, false))),
+  ]
+}
+
+/** Adresse donnée par l'autre app pour s'ouvrir ; tout autre genre de lien est refusé. */
+export function readLink(value: unknown): string | null {
+  return typeof value === 'string' && /^(https?|intent):\/\//.test(value) ? value : null
+}
+
+export function choreTitle({ tasks }: Pick<Chore, 'tasks'>): string {
+  return tasks > 0 ? `Ménage, ${tasks} tâche${tasks > 1 ? 's' : ''}` : 'Ménage'
 }
 
 export function sportTitle({ title }: SportSession): string {
   return title ? `Sport, ${title}` : 'Sport'
 }
 
-export function buildItems(days: CalendarDay[], appointments: Appointment[], shifts: ShiftDefinition[], sports: SportSession[] = []): AgendaItem[] {
+export function buildItems(days: CalendarDay[], appointments: Appointment[], shifts: ShiftDefinition[], sports: SportSession[] = [], chores: Chore[] = []): AgendaItem[] {
   const work = days.flatMap((d): AgendaItem[] => {
     const hours = d.status === 'jour_supp' ? EXTRA_DAY
       : d.status === 'matin' || d.status === 'apres_midi' ? shifts.find(s => s.key === d.status) : undefined
@@ -88,11 +114,17 @@ export function buildItems(days: CalendarDay[], appointments: Appointment[], shi
     const end = start + s.durationMinutes
     return [{ id: `sport-${s.date}`, kind: 'sport', date: s.date, title: sportTitle(s), start, end, busyStart: start, busyEnd: end, sport: s }]
   })
-  return [...work, ...rdv, ...sport].sort((a, b) => a.start - b.start || a.end - b.end)
+  const menage = chores.map((c): AgendaItem => {
+    const start = dayStart(c.date) + (toMinutes(c.time) ?? 0)
+    const end = start + c.durationMinutes
+    return { id: c.blocked ? `menage-${c.date}` : `menage-${c.date}-${c.time}`, kind: 'menage', date: c.date, title: choreTitle(c), start, end, busyStart: start, busyEnd: end, chore: c, flexible: !c.blocked }
+  })
+  return [...work, ...rdv, ...sport, ...menage].sort((a, b) => a.start - b.start || a.end - b.end)
 }
 
 /** Le trajet de l'un ne doit pas mordre sur l'autre ; deux trajets, eux, peuvent se confondre. */
 function clash(a: AgendaItem, b: AgendaItem): boolean {
+  if (a.flexible || b.flexible) return false
   return (a.busyStart < b.end && b.start < a.busyEnd) || (b.busyStart < a.end && a.start < b.busyEnd)
 }
 

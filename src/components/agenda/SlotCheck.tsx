@@ -20,10 +20,12 @@ export function SlotCheck({ id, date, time, duration, travel, onPick }: SlotChec
   const others = items.filter(i => i.id !== id)
   const draft = draftItem({ id, date, time, duration, travel })
   const clashes = ready && draft ? clashesWith(draft, others) : []
+  // Le ménage placé par TaskFlow ne gêne pas : il se déplacera
+  const moving = ready && draft ? others.filter(o => o.flexible && draft.busyStart < o.end && o.start < draft.busyEnd) : []
   const free = draft && clashes.length > 0 ? nearestFree(draft, others, { date: todayStr(), time: format(new Date(), 'HH:mm') }) : []
 
   return (
-    <div className="slot-check" role="status">
+    <div className={clashes.length > 0 ? 'slot-check' : 'slot-check slot-check--info'} role="status">
       {clashes.length > 0 && (
         <>
           {clashes.map(({ item, travelOnly }) => (
@@ -39,6 +41,7 @@ export function SlotCheck({ id, date, time, duration, travel, onPick }: SlotChec
           ) : <p>Rien de libre ce jour-là pour cette durée.</p>}
         </>
       )}
+      {moving.length > 0 && !id?.startsWith('menage') && <p>Ménage prévu à {toTime(moving[0].start)} : TaskFlow s'adaptera.</p>}
     </div>
   )
 }

@@ -64,7 +64,7 @@ export function ConflictList({ conflicts, accepted, defaultOpen, onSelect, onDur
               <div className="conflict-actions">
                 {[c.a, c.b].filter(i => i.kind !== 'travail').map(i => (
                   <button key={i.id} type="button" className="btn-primary" onClick={() => onSelect(i)}>
-                    {i.kind === 'sport' ? "Changer l'heure du sport" : appts(c).length > 1 ? `Modifier « ${i.title} »` : 'Modifier le rendez-vous'}
+                    {i.kind === 'sport' ? "Changer l'heure du sport" : i.kind === 'menage' ? "Changer l'heure du ménage" : appts(c).length > 1 ? `Modifier « ${i.title} »` : 'Modifier le rendez-vous'}
                   </button>
                 ))}
                 <button type="button" className="btn-ghost" onClick={() => onAccept(c.key, true)}>C'est voulu</button>
