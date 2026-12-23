@@ -222,7 +222,7 @@ export function MonthlySummaryPage() {
                     {result.grossBasePeriods.map((p, i) => (
                       <ReceiptRow
                         key={i}
-                        label={`${p.label} (${result.workedBaseHours.toFixed(2)}h/151.67h)`}
+                        label={`${p.label} (${p.hours.toFixed(2)}h/151.67h)`}
                         value={fmt(p.amount)}
                         color="#8e8775"
                       />
