@@ -1,7 +1,7 @@
 import type { Appointment } from '@/types/firestore'
 
-/** Temps bloqué avant le début et après la fin d'un rendez-vous (trajet, préparation). */
-export const MARGIN = 45
+/** Trajet compté avant et après un rendez-vous quand il n'est pas indiqué. */
+export const DEFAULT_TRAVEL = 45
 /** Durée comptée quand elle est inconnue : bloque jusqu'à 1 h 45 après le début. */
 export const UNKNOWN_DURATION = 60
 export const DAY = 24 * 60
@@ -17,10 +17,10 @@ export function toTime(minutes: number): string {
 }
 
 /** Créneau où rien d'autre ne peut être prévu ; null si le rendez-vous n'a pas d'heure. */
-export function busyRange(time: string, durationMinutes?: number): { start: string; end: string } | null {
+export function busyRange(time: string, durationMinutes = UNKNOWN_DURATION, travelMinutes = DEFAULT_TRAVEL): { start: string; end: string } | null {
   const start = toMinutes(time)
   if (start === null) return null
-  return { start: toTime(start - MARGIN), end: toTime(start + (durationMinutes ?? UNKNOWN_DURATION) + MARGIN) }
+  return { start: toTime(start - travelMinutes), end: toTime(start + durationMinutes + travelMinutes) }
 }
 
 export function endTime(time: string, durationMinutes: number): string {

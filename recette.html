@@ -15,10 +15,10 @@
 <h2>Agenda</h2>
 <label><input type="checkbox" id="ag-jour">Barre du bas, « Agenda » : le poste du jour, les rendez-vous et les créneaux libres, dans l'ordre.</label>
 <label><input type="checkbox" id="ag-heures">Les heures de travail sont celles des Réglages ; un jour supplémentaire compte de 8 h à 18 h.</label>
-<label><input type="checkbox" id="ag-conflit">Un rendez-vous à moins de 45 min du travail apparaît dans « conflits à régler ».</label>
+<label><input type="checkbox" id="ag-conflit">Un rendez-vous dont le trajet déborde sur le travail apparaît dans « conflits à régler ».</label>
 <label><input type="checkbox" id="ag-duree">Choisir une durée dans le conflit : il disparaît si le rendez-vous ne gêne plus.</label>
-<label><input type="checkbox" id="ag-heure">« Changer l'heure » : le rendez-vous est déplacé, sans perdre sa note ni son lien Google.</label>
-<label><input type="checkbox" id="ag-voulu">« C'est voulu » : le conflit passe dans « acceptés », et revient si l'heure change.</label>
+<label><input type="checkbox" id="ag-heure">« Modifier le rendez-vous », changer l'heure : il est déplacé, sans perdre sa note ni son lien Google.</label>
+<label><input type="checkbox" id="ag-voulu">« C'est voulu » : le conflit passe dans « acceptés », et revient si l'heure ou le trajet change.</label>
 <label><input type="checkbox" id="ag-libre">Toucher un créneau libre : le formulaire s'ouvre à la bonne date et à une heure possible.</label>
 <label><input type="checkbox" id="ag-semaine">Sur ordinateur, toute la semaine est visible d'un coup.</label>
 <label><input type="checkbox" id="ag-ia">L'analyse IA s'ouvre depuis le bas de l'estimation, dans la Synthèse.</label>
@@ -27,6 +27,9 @@
 <label><input type="checkbox" id="ajout">Fiche d'un jour, « Ajouter un rendez-vous » : la fiche ne montre plus que ce formulaire.</label>
 <label><input type="checkbox" id="duree">Choisir une heure puis 30 min : la phrase « Occupé de… à… » change.</label>
 <label><input type="checkbox" id="autre">« Autre » : changer l'heure de fin met la durée à jour.</label>
+<label><input type="checkbox" id="trajet">Choisir un temps de trajet : la phrase « Occupé de… à… » le compte avant et après.</label>
+<label><input type="checkbox" id="trajet-defaut">Trajet laissé sur « Je ne sais pas » : 45 min avant et après.</label>
+<label><input type="checkbox" id="trajet-apres">Rouvrir le rendez-vous plus tard et changer son trajet : l'Agenda suit.</label>
 <label><input type="checkbox" id="ancien">Un ancien rendez-vous s'ouvre sur « Je ne sais pas », sans rien avoir perdu.</label>
 <label><input type="checkbox" id="modif">Le modifier depuis la fiche du jour garde son rappel et sa note.</label>
 <label><input type="checkbox" id="suppr">La corbeille demande « Supprimer ? » avant d'effacer.</label>

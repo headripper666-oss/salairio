@@ -49,8 +49,8 @@ npm run deploy    # build + déploiement GitHub Pages
 - Pas de dépendance serveur custom — tout est Firebase
 - Mobile-first : tester les vues mobile avant desktop
 - Rendez-vous : un seul formulaire (`components/appointments/AppointmentForm.tsx`), utilisé par la page et par la fiche du jour. Toujours enregistrer `{ ...existant, ...valeurs }`, sinon le lien Google Agenda est perdu
-- `durationMinutes` absent = durée inconnue. Créneau bloqué (45 min de marge, 1 h 45 après le début si inconnue) : `engine/appointments.ts`, même règle dans TaskFlow
-- Agenda : calcul dans `engine/agenda.ts` (travail d'après `settings.shifts`, jour supp. 8 h – 18 h comme TaskFlow, créneaux libres de 7 h à 22 h, conflits sur 60 jours). « C'est voulu » = clé dans `settings.acceptedConflicts`, qui contient les heures
+- `durationMinutes` absent = durée inconnue, comptée 1 h. `travelMinutes` (aller simple, bloqué avant et après) absent = 45 min, 0 = aucun trajet : `engine/appointments.ts`. TaskFlow compte encore 45 min partout
+- Agenda : calcul dans `engine/agenda.ts` (travail d'après `settings.shifts`, jour supp. 8 h – 18 h comme TaskFlow, créneaux libres de 7 h à 22 h, conflits sur 60 jours). « C'est voulu » = clé dans `settings.acceptedConflicts`, qui contient les heures et le trajet
 - Rappels programmés une fois pour toute l'app (`AppLayout`), jamais selon le mois affiché
 
 ## Commandes autorisées

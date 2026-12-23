@@ -4,8 +4,8 @@ import { DEFAULT_SETTINGS } from './constants'
 
 const shifts = DEFAULT_SETTINGS.shifts
 const day = (date: string, status: string) => ({ date, status }) as never
-const appt = (id: string, date: string, time: string, durationMinutes?: number) =>
-  ({ id, date, time, title: id, durationMinutes }) as never
+const appt = (id: string, date: string, time: string, durationMinutes?: number, travelMinutes?: number) =>
+  ({ id, date, time, title: id, durationMinutes, travelMinutes }) as never
 const items = (days: never[], appts: never[]) => buildItems(days, appts, shifts)
 const pairs = (days: never[], appts: never[]) => findConflicts(items(days, appts)).map(c => [c.a.id, c.b.id])
 
@@ -42,6 +42,19 @@ describe('findConflicts', () => {
     expect(pairs(matin, [appt('a', '2026-12-24', '14:45', 30)])).toEqual([])
   })
 
+  it('un trajet court lève le conflit, un trajet long en crée un', () => {
+    const matin = [day('2026-12-24', 'matin')]
+    expect(pairs(matin, [appt('a', '2026-12-24', '14:15', 30, 15)])).toEqual([])
+    expect(pairs(matin, [appt('a', '2026-12-24', '14:15', 30, 0)])).toEqual([])
+    expect(pairs(matin, [appt('a', '2026-12-24', '14:45', 30, 60)])).toHaveLength(1)
+  })
+
+  it('entre deux rendez-vous, le plus long des deux trajets compte', () => {
+    const premier = appt('a', '2026-12-24', '09:00', 60, 10)
+    expect(pairs([], [premier, appt('b', '2026-12-24', '10:30', 30, 30)])).toEqual([])
+    expect(pairs([], [premier, appt('b', '2026-12-24', '10:20', 30, 30)])).toHaveLength(1)
+  })
+
   it('ne compte le trajet qu’une fois entre deux rendez-vous', () => {
     const premier = appt('a', '2026-12-24', '09:00', 60)
     expect(pairs([], [premier, appt('b', '2026-12-24', '10:45', 30)])).toEqual([])
@@ -58,8 +71,9 @@ describe('findConflicts', () => {
     expect(pairs([day('2026-12-25', 'matin')], [appt('a', '2026-12-24', '23:00', 400)])).toHaveLength(1)
   })
 
-  it('un conflit accepté revient si l’heure change', () => {
-    const cle = (t: string) => findConflicts(items([day('2026-12-24', 'matin')], [appt('a', '2026-12-24', t, 30)]))[0].key
+  it('un conflit accepté revient si l’heure ou le trajet change', () => {
+    const cle = (t: string, trajet?: number) => findConflicts(items([day('2026-12-24', 'matin')], [appt('a', '2026-12-24', t, 30, trajet)]))[0].key
+    expect(cle('13:00')).not.toBe(cle('13:00', 60))
     expect(cle('13:00')).toBe(cle('13:00'))
     expect(cle('13:00')).not.toBe(cle('13:30'))
   })
@@ -72,6 +86,10 @@ describe('freeSlots', () => {
   it('donne les trous entre 7 h et 22 h, trajets retirés', () => {
     expect(slots([])).toEqual(['07:00 – 22:00'])
     expect(slots(items([day('2026-12-24', 'matin')], [appt('a', '2026-12-24', '16:00', 30)]))).toEqual(['14:00 – 15:15', '17:15 – 22:00'])
+  })
+
+  it('suit le trajet indiqué', () => {
+    expect(slots(items([day('2026-12-24', 'matin')], [appt('a', '2026-12-24', '16:00', 30, 10)]))).toEqual(['14:00 – 15:50', '16:40 – 22:00'])
   })
 
   it('oublie les trous de moins de 30 minutes et ce qui est déjà passé', () => {

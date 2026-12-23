@@ -232,6 +232,7 @@ export interface Appointment {
   title: string
   time: string               // "14:30", ou "" si pas d'heure
   durationMinutes?: number   // absent = durée inconnue
+  travelMinutes?: number     // trajet aller, compté avant et après ; absent = 45 min, 0 = aucun trajet
   reminderMinutes?: number   // 0 = pas de rappel, 15, 30, 60, 1440…
   note?: string
   googleEventId?: string     // ID de l'événement dans Google Calendar (si sync active)

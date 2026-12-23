@@ -1,5 +1,5 @@
 import { Plus } from 'lucide-react'
-import { MARGIN, formatDuration, toTime } from '@/engine/appointments'
+import { DEFAULT_TRAVEL, formatDuration, toTime } from '@/engine/appointments'
 import { dayStart, formatRange, type AgendaItem } from '@/engine/agenda'
 import { STATUS_STYLES } from '@/utils/colorUtils'
 import type { Appointment, CalendarDay } from '@/types/firestore'
@@ -38,8 +38,8 @@ export function DayPlan({ date, day, items, free, untimed, conflicting, onEdit, 
       {rows.map(({ item, slot }) => {
         if (slot) {
           // Après le travail, laisser le temps du trajet si le créneau le permet
-          const afterWork = items.some(i => i.kind === 'travail' && i.end === slot.start) && slot.start + MARGIN < slot.end
-          const time = slot.start - dayStart(date) + (afterWork ? MARGIN : 0)
+          const afterWork = items.some(i => i.kind === 'travail' && i.end === slot.start) && slot.start + DEFAULT_TRAVEL < slot.end
+          const time = slot.start - dayStart(date) + (afterWork ? DEFAULT_TRAVEL : 0)
           return (
             <li key={`libre-${slot.start}`}>
               <button type="button" className="plan-row plan-row--free" onClick={() => onAdd(toTime(time))} aria-label={`Libre ${formatRange(slot.start, slot.end)}, ajouter un rendez-vous`}>

@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { useSettings } from '@/hooks/useSettings'
-import { busyRange, durationBetween, endTime, formatDuration } from '@/engine/appointments'
+import { DEFAULT_TRAVEL, busyRange, durationBetween, endTime, formatDuration } from '@/engine/appointments'
 import type { Appointment } from '@/types/firestore'
 
 const DURATIONS = [30, 45, 60, 90, 120]
+const TRAVELS = [0, 15, 30, 45, 60]
+const LONG_TRAVEL = 90
 /** Point de départ de « Autre », à ajuster par l'heure de fin. */
 const LONG_DURATION = 180
 
@@ -16,7 +18,7 @@ const REMINDERS = [
   { label: '2 jours avant', value: 2880 },
 ]
 
-export type AppointmentValues = Pick<Appointment, 'date' | 'title' | 'time' | 'note' | 'reminderMinutes' | 'durationMinutes'>
+export type AppointmentValues = Pick<Appointment, 'date' | 'title' | 'time' | 'note' | 'reminderMinutes' | 'durationMinutes' | 'travelMinutes'>
 
 interface AppointmentFormProps {
   /** Rendez-vous à modifier, ou seulement une date pour un nouveau. */
@@ -33,10 +35,12 @@ export function AppointmentForm({ initial, onSave, onCancel, autoFocus }: Appoin
   const [time, setTime] = useState(initial.time ?? '')
   const [duration, setDuration] = useState(initial.durationMinutes)
   const [custom, setCustom] = useState(initial.durationMinutes !== undefined && !DURATIONS.includes(initial.durationMinutes))
+  const [travel, setTravel] = useState(initial.travelMinutes)
+  const [customTravel, setCustomTravel] = useState(initial.travelMinutes !== undefined && !TRAVELS.includes(initial.travelMinutes))
   const [reminder, setReminder] = useState(initial.reminderMinutes ?? 0)
   const [note, setNote] = useState(initial.note ?? '')
 
-  const busy = busyRange(time, duration)
+  const busy = busyRange(time, duration, travel)
   const hasGeneralReminders = (settings?.apptReminderRules ?? []).length > 0
   const canSave = title.trim() !== '' && date !== ''
 
@@ -45,13 +49,18 @@ export function AppointmentForm({ initial, onSave, onCancel, autoFocus }: Appoin
     setCustom(isCustom)
   }
 
+  function pickTravel(minutes: number | undefined, isCustom = false) {
+    setTravel(minutes)
+    setCustomTravel(isCustom)
+  }
+
   return (
     <form
       className="appt-form"
       onSubmit={e => {
         e.preventDefault()
         if (!canSave) return
-        onSave({ title: title.trim(), date, time, durationMinutes: duration, reminderMinutes: reminder, note: note.trim() })
+        onSave({ title: title.trim(), date, time, durationMinutes: duration, travelMinutes: travel, reminderMinutes: reminder, note: note.trim() })
       }}
     >
       <label className="appt-field">
@@ -93,9 +102,36 @@ export function AppointmentForm({ initial, onSave, onCancel, autoFocus }: Appoin
             <span>{formatDuration(duration)}</span>
           </label>
         )}
+      </div>
+
+      <div className="appt-field" role="group" aria-label="Temps de trajet, aller simple">
+        <span className="settings-label">Temps de trajet, aller simple</span>
+        <div className="appt-chips">
+          <button type="button" aria-pressed={!customTravel && travel === undefined} onClick={() => pickTravel(undefined)}>Je ne sais pas</button>
+          {TRAVELS.map(t => (
+            <button key={t} type="button" aria-pressed={!customTravel && travel === t} onClick={() => pickTravel(t)}>{t === 0 ? 'Aucun' : formatDuration(t)}</button>
+          ))}
+          <button type="button" aria-pressed={customTravel} onClick={() => pickTravel(travel || LONG_TRAVEL, true)}>Autre</button>
+        </div>
+        {customTravel && (
+          <label className="appt-end">
+            Trajet de
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={600}
+              defaultValue={travel}
+              onChange={e => setTravel(e.target.value === '' ? undefined : Math.max(0, Math.round(Number(e.target.value))))}
+            />
+            <span>minutes</span>
+          </label>
+        )}
         <p className="appt-busy">
           {busy
-            ? <>Occupé de <strong>{busy.start}</strong> à <strong>{busy.end}</strong>, trajets compris.</>
+            ? <>Occupé de <strong>{busy.start}</strong> à <strong>{busy.end}</strong>{travel === undefined
+                ? `, avec ${DEFAULT_TRAVEL} min de trajet comptées avant et après.`
+                : travel > 0 ? `, avec ${formatDuration(travel)} de trajet avant et après.` : '.'}</>
             : 'Sans heure, ce rendez-vous ne bloque aucun créneau.'}
         </p>
       </div>

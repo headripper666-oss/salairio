@@ -12,6 +12,13 @@ describe('busyRange', () => {
   it('1 h donne exactement la règle par défaut', () => {
     expect(busyRange('09:30', 60)).toEqual(busyRange('09:30'))
   })
+  it('le trajet indiqué remplace les 45 min, avant et après', () => {
+    expect(busyRange('14:00', 30, 20)).toEqual({ start: '13:40', end: '14:50' })
+    expect(busyRange('14:00', undefined, 90)).toEqual({ start: '12:30', end: '16:30' })
+  })
+  it('aucun trajet : seulement le rendez-vous', () => {
+    expect(busyRange('14:00', 30, 0)).toEqual({ start: '14:00', end: '14:30' })
+  })
   it('sans heure, rien n’est bloqué', () => {
     expect(busyRange('')).toBeNull()
     expect(busyRange('abc', 60)).toBeNull()

@@ -1,4 +1,4 @@
-import { DAY, MARGIN, UNKNOWN_DURATION, toMinutes, toTime } from '@/engine/appointments'
+import { DAY, DEFAULT_TRAVEL, UNKNOWN_DURATION, toMinutes, toTime } from '@/engine/appointments'
 import { STATUS_STYLES } from '@/utils/colorUtils'
 import type { Appointment, CalendarDay, DayStatus, ShiftDefinition } from '@/types/firestore'
 
@@ -57,7 +57,8 @@ export function buildItems(days: CalendarDay[], appointments: Appointment[], shi
     if (time === null) return []
     const start = dayStart(appt.date) + time
     const end = start + (appt.durationMinutes ?? UNKNOWN_DURATION)
-    return [{ id: `rdv-${appt.id}`, kind: 'rdv', date: appt.date, title: appt.title, start, end, busyStart: start - MARGIN, busyEnd: end + MARGIN, appt }]
+    const travel = appt.travelMinutes ?? DEFAULT_TRAVEL
+    return [{ id: `rdv-${appt.id}`, kind: 'rdv', date: appt.date, title: appt.title, start, end, busyStart: start - travel, busyEnd: end + travel, appt }]
   })
   return [...work, ...rdv].sort((a, b) => a.start - b.start || a.end - b.end)
 }
@@ -67,9 +68,9 @@ function clash(a: AgendaItem, b: AgendaItem): boolean {
   return (a.busyStart < b.end && b.start < a.busyEnd) || (b.busyStart < a.end && a.start < b.busyEnd)
 }
 
-/** `items` est trié par heure de début. La clé contient les heures : un conflit accepté revient si l'une d'elles change. */
+/** `items` est trié par heure de début. La clé contient les heures et le trajet : un conflit accepté revient si l'un d'eux change. */
 export function findConflicts(items: AgendaItem[]): Conflict[] {
-  const sign = (i: AgendaItem) => `${i.id}@${i.start}-${i.end}`
+  const sign = (i: AgendaItem) => `${i.id}@${i.busyStart}-${i.start}-${i.end}`
   return items.flatMap((a, i) => items.slice(i + 1).filter(b => clash(a, b)).map(b => ({ key: `${sign(a)}|${sign(b)}`, a, b })))
 }
 

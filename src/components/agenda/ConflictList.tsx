@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { formatDuration } from '@/engine/appointments'
+import { DEFAULT_TRAVEL, formatDuration } from '@/engine/appointments'
 import { formatDay, formatRange, type AgendaItem, type Conflict } from '@/engine/agenda'
 import type { Appointment } from '@/types/firestore'
 
@@ -17,13 +17,18 @@ interface ConflictListProps {
 
 const appts = (c: Conflict) => [c.a, c.b].flatMap(i => (i.appt ? [i.appt] : []))
 
+function travelText({ travelMinutes }: Appointment) {
+  if (travelMinutes === undefined) return `, avec ${DEFAULT_TRAVEL} min de trajet par défaut`
+  return travelMinutes > 0 ? `, avec ${formatDuration(travelMinutes)} de trajet` : ''
+}
+
 function Line({ item }: { item: AgendaItem }) {
   return (
     <p className="conflict-line">
       <span className="agenda-time">{formatRange(item.start, item.end)}</span>
       <span>
         {item.title}
-        {item.kind === 'rdv' && <small>Bloqué {formatRange(item.busyStart, item.busyEnd)}, trajets compris</small>}
+        {item.appt && <small>Bloqué {formatRange(item.busyStart, item.busyEnd)}{travelText(item.appt)}</small>}
       </span>
     </p>
   )
@@ -59,7 +64,7 @@ export function ConflictList({ conflicts, accepted, defaultOpen, onEdit, onDurat
               <div className="conflict-actions">
                 {appts(c).map((a, _i, all) => (
                   <button key={a.id} type="button" className="btn-primary" onClick={() => onEdit(a)}>
-                    {all.length > 1 ? `Déplacer « ${a.title} »` : 'Changer l\'heure'}
+                    {all.length > 1 ? `Modifier « ${a.title} »` : 'Modifier le rendez-vous'}
                   </button>
                 ))}
                 <button type="button" className="btn-ghost" onClick={() => onAccept(c.key, true)}>C'est voulu</button>
